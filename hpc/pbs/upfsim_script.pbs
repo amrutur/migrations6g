@@ -1,0 +1,28 @@
+#!/bin/bash
+# Run one Python script from the repo on one node (e.g. the confirmation runs, which need the sweep's rows first).
+# Submit from the repo root, typically after the sweep arrays:
+#   qsub -v SCRIPT=sim/configs/paper2/v6_1/extra/confirm.py -W depend=afterany:<array id> hpc/pbs/upfsim_script.pbs
+#PBS -N upfsim-script
+#PBS -q workq
+#PBS -l select=1:ncpus=128
+#PBS -l place=scatter
+#PBS -l walltime=06:00:00
+#PBS -j oe
+#PBS -o cluster/outputs/paper2/
+
+cd "$PBS_O_WORKDIR"
+set -euo pipefail
+
+: "${SCRIPT:?pass the script with qsub -v SCRIPT=path/to/script.py}"
+WORKERS="${WORKERS:-60}"
+
+mkdir -p cluster/outputs/paper2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONPATH="$PBS_O_WORKDIR/sim/src:$PBS_O_WORKDIR/src:${PYTHONPATH:-}"
+
+PY="${PY:-$PBS_O_WORKDIR/.venv/bin/python}"   # or: qsub -v PY=$(which python)
+echo "=== $(hostname)  $(date)  script $SCRIPT  workers $WORKERS"
+lscpu | grep -E "^Model name|^CPU\(s\)|^Socket" || true
+echo "git: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+"$PY" "$SCRIPT" --workers "$WORKERS"
+echo "=== done $(date)"

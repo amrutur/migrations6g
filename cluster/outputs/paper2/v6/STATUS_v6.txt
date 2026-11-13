@@ -1,0 +1,53 @@
+count_v6s10                    rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+count_db_v6s10                 rows    70 /    70  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+count_cal_v6s10                rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+count_ramp_v6s10               rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+count_spinup_v6s10             rows  1120 /  1120  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+lifecycle_v6s10                rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+lifecycle_nofill_v6s10         rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+lifecycle_release_v6s10        rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+standards_v6s10                rows   420 /   420  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+standards_ratchet_v6s10        rows    60 /    60  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+req_mu_v6s10                   rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+req_scope_v6s10                rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+req_drain_v6s10                rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+req_cooldown_v6s10             rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+req_limits_v6s10               rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_place_v6s10             rows  1120 /  1120  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_mig_rb_v6s10            rows   770 /   770  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_mig_md_v6s10            rows   770 /   770  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_tol_v6s10               rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_xbudget_tt_v6s10        rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+capped_xbudget_gm_v6s10        rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+mixed_md_v6s10                 rows   880 /   880  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+mixed_rb_v6s10                 rows   880 /   880  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+stale_md_k4_v6s10              rows  1890 /  1890  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+stale_md_k8_v6s10              rows  1890 /  1890  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+stale_rb_v6s10                 rows  2520 /  2520  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+lifetimes_v6s10                rows  1470 /  1470  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+routine_scope_v6s10            rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+joint_v6s10                    rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+joint_capped_v6s10             rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_delay_v6s10               rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_delay_capped_v6s10        rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_cpu_v6s10                 rows  1260 /  1260  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_cpu_fill_v6s10            rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_upfoi_02_v6s10            rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_upfoi_00_v6s10            rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_beta_v6s10                rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_long_v6s10                rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_heavy_v6s10               rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+sens_short_lifecycle_v6s10     rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+count_oracle_v6s10             rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+lifecycle_oracle_v6s10         rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+standards_fill_v6s10           rows   420 /   420  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+standards_fill_ratchet_v6s10   rows    40 /    40  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+hyst_cooldown_v6s10            rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+hyst_band_v6s10                rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+fill_2x2_v6s10                 rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+short_delay_v6s10              rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d839383']  fallbacks {}
+
+48 of 48 files; missing: []
+row-count mismatches: []
+TOTAL errors: 0
+TOTAL solver fallbacks/failures: {}

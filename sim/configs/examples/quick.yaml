@@ -1,0 +1,13 @@
+# A short run to try the simulator (about a minute per job): 6 h warm-up, 12 h measured, rush at hour 14.
+name: quick
+output: sim/runs/quick.json
+seeds: [1]
+sweep:
+  policy: [jsq, jsq-rate300, twotier]
+  controller: [reactive]
+  target: [48]
+time:
+  warmup_h: 6
+  measure_h: 12
+rush:
+  window_h: [14.0, 16.0]

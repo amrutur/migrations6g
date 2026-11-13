@@ -1,0 +1,157 @@
+# upfsim defaults: THE single file holding every model parameter (paper2 Table VIII is generated from it).
+# The package reads it through the symlink sim/src/upfsim/defaults.yaml. An experiment config overrides any of
+# these; keys not listed here are rejected (typos).
+# Values marked [ASSUMED] have no public source; see docs/paper2 Table VIII and docs/demand_model.md.
+
+name: experiment            # experiment name; {name} in `output` is replaced by it
+label: null                 # human-readable regime name (parameter tables); null = name
+output: null                # result JSON path (null: sim/runs/{name}.json); one row per job
+seeds: [1, 2, 3]            # demand / burst / placement random seeds (paired across policies)
+
+# Every combination of the listed values is one job (x seeds). Besides the four keys below, any parameter can
+# be swept by its dotted path, e.g.  information.usage_report_delay_s: [0, 300, 900]
+sweep:
+  policy: [jsq]             # placement keys, see upfsim.registry
+  controller: [reactive]    # count-controller keys, see upfsim.registry
+  target: [40, 44, 48, 52]  # count target (UpfOI); 48 is the equal-instance-hours reference
+  spinup_s: [120]           # UPF spin-up (s)
+
+time:
+  warmup_h: 30              # unmeasured warm-up, includes one day of forecaster training
+  measure_h: 48             # measured span
+  dt_s: 10                  # simulation step
+  epoch_s: 60               # control epoch (only 60 s is supported: controllers and planners assume it)
+
+world:
+  slots_per_site: 16        # UPF slots per site (pool size)
+  site_slots: null          # usable slots per site, e.g. [8, 16, 16, 16] (capped edge site); null = all
+  cap_factor: null          # per-site UPF capacity multiplier, e.g. [1, 2, 1, 1] (mixed-capacity fleet)
+  util: 0.55                # capacity sized so cap_basis UPFs per site carry the mean load at this utilisation
+  cap_basis: 4
+  sess_per_upf: 50000       # sessions per UPF at mean load
+  beta: 0.1                 # share of the daily log-swing in the session count (rest in per-session rate)
+  peak_trough: 6.0          # daily peak-to-trough ratio
+  dwell: [0.2, 1800.0, 86400.0]   # short-lifetime share of arrivals, short mean (s), long mean (s)
+  sigma_h: 1.0              # per-session heaviness, lognormal sigma
+  heaviness_probs: [0.5, 0.4, 0.09, 0.01]   # heaviness types: share of sessions per bin (type = bin mean)
+  heaviness_redraw_h: null  # mean time a session keeps its heaviness type (h); null = for life [ASSUMED]
+  noise:                    # log-activity noise: persistent + fast OU, common + per-locality parts
+    tau_slow_s: 45525.0     #   persistent time constant (12.6 h; fitted to the Milan data)
+    sd_slow: 0.1162         #   persistent sd (log scale; fitted)
+    tau_fast_s: 60.0
+    sd_fast: 0.0065
+    rho_loc: 0.9            #   correlation between localities
+  site_types: [business, residential, residential, residential]   # daily-profile template per site
+  site_weights: [1.4, 1.0, 0.9, 0.7]   # relative demand per site (its length = number of sites)
+  # Session classes (one per site each). mean: mean per-session rate (units of the internet class); on_frac:
+  # on/off burst duty cycle (per-session sd = mean / on_frac * sqrt(on_frac (1 - on_frac))); corr_s: burst
+  # correlation time; eligibility: region (any site) | neigh (own and adjacent sites) | edge / pinned (own site);
+  # critical: counted in the QoS measure; pkt_bytes: typical packet size (sets CPU per byte when cpu_spread > 1).
+  # Burst parameters and packet sizes are ASSUMED (3GPP traffic-model style), and swept.
+  classes:
+    - {name: internet,   share: 0.50, mean: 1.0,  on_frac: 0.15, corr_s: 15.0, eligibility: region, critical: false, pkt_bytes: 900}
+    - {name: iot,        share: 0.15, mean: 0.05, on_frac: 0.05, corr_s: 30.0, eligibility: region, critical: false, pkt_bytes: 120}
+    - {name: short,      share: 0.15, mean: 1.0,  on_frac: 0.50, corr_s: 10.0, eligibility: region, critical: false, pkt_bytes: 700}
+    - {name: voice,      share: 0.05, mean: 0.1,  on_frac: 0.40, corr_s: 2.0,  eligibility: neigh,  critical: true,  pkt_bytes: 120}
+    - {name: xr,         share: 0.10, mean: 6.0,  on_frac: 0.90, corr_s: 1.0,  eligibility: edge,   critical: true,  pkt_bytes: 1200}
+    - {name: enterprise, share: 0.05, mean: 2.0,  on_frac: 0.10, corr_s: 60.0, eligibility: pinned, critical: false, pkt_bytes: 800}
+  # CPU per unit throughput differs by class (packet size): ratio of the most to the least intensive class.
+  # 1 = one intensity (v4); bound 1500/64 ~ 23 (full-size vs minimum packets; cellular link MTU 1358 per TS 23.501
+  # Annex J). Load reports carry the true (CPU-weighted) load; planners convert usage reports with the profiled
+  # average (information.mode report), so a UPF's class mix makes its real load differ from the planner's estimate.
+  cpu_spread: 1.0
+
+upfoi:                      # UpfOI = 100 (w_s N / s_cap + w_t T / t_cap); the load index every decision uses
+  w_s: 0.4
+  w_t: 0.6
+
+rush:
+  site_factor: [0, 2.0]     # [site, multiplier] of the unannounced rush
+  window_h: [38.0, 40.0]    # rush start and end (h from the start of the run)
+  ramp_min: 0.0             # linear rise before / fall after the window (min); 0 = step
+
+lifecycle:
+  preset: default           # default (fill-assist, migrating evacuation) | standards (no fill; drain T_d by attrition,
+                            # then forced re-establishment) | standards_fill (standards + fill by re-establishment)
+  mu: 1000.0                # migration rate limit per source UPF (sessions/s)
+  mu_global: null           # region-wide migration limit (sessions/s); null = none
+  mu_recv: null             # migration limit into one receiving UPF (sessions/s); null = none
+  drain_min: 0.0            # drain by attrition before evacuating (min); standards preset: 60
+  fill_assist: true         # fill a newly serving UPF to the site's mean load by migration
+  evac_release: false       # forced re-establishment (network release + UE reconnect; a session break) instead of
+                            # migration at evacuation
+  fill_release: false       # fill by re-establishment: fill-assist's donor sessions are force-re-established (placed
+                            # afresh) instead of migrated: the standards-compatible fill, one session break each
+  evac_scope: site_first    # site_first | site_only | any
+  fill_rule: load           # fill to the site's mean load | count (the naive rule: mean session count)
+  fill_pick: random         # donor sessions: random (blind draw) | heavy / light (reported heaviest / lightest types first, then random)
+  fill_tol: 0.5             # fill-assist stops within this many UpfOI points of the site mean
+  headroom_target: 48.0     # evacuation spreads sessions by receivers' headroom below this UpfOI
+  release_s: 0.0            # powered time charged after a UPF empties
+
+information:
+  mode: report              # report (v5: only reported quantities) | oracle (v4 information structure)
+  usage_report_delay_s: 300 # delay before a session's heaviness type is known to planners [ASSUMED]
+  obs_err: 0.0              # log-normal sd of the error on reported per-UPF loads and class rates
+  smf: 1                    # SMFs, each with its own load view
+  report_period_s: 0        # PFCP load-report period of the SMF views (s); 0 = every step
+
+planners:                   # advisory planners (placement keys, see upfsim.registry)
+  view_tau_s: 300.0         # time constant of the smoothed (-S, ewma) and rate-smoothed (-R) SMF views
+  risk_z: 2.33              # risk quantile: TWO-TIER, JSQ-RISK, risk-aware greedy migration (greedyz)
+  twotier:
+    v_load: 1.0             # SMF load weight against the deficit for TWO-TIER (the standard rule's V)
+    lam_churn: 0.2          # cost per migrated session (normalised); lambda_ch
+    delta: 0.5              # Stage B may exceed Stage A's optimal risk by this much (UpfOI)
+    eps: 0.05               # weight of the sum-of-squares balance term
+    lookahead_h: [0.0, 1.0, 2.0]   # twotier-fit look-ahead offsets
+    survivor_bound: true    # cap migrations at the sessions that survive the epoch (population >= 0); v4: false
+    v0_floor: site_mean     # burst-sd linearisation on a nearly empty UPF: site_mean | eps (v4)
+    cross_budget: null      # cap on cross-site moves per epoch, share of sessions (null: none)
+  greedy:
+    tol: 2.0                # greedy migration stops when the source-receiver gap is below this (UpfOI)
+    cross_budget: null      # cap on cross-site moves per epoch, share of sessions (null: none)
+  jwq:
+    horizon_epochs: 1
+    tie: 0.001              # L1 pull toward capacity-proportional shares
+
+controllers:
+  model: fit                # MPC demand model: fit (fitted online) | cal (calendar oracle, labelled reference)
+  start_per_site: 4         # UPFs serving per site at the start
+  forecaster:               # FittedModel: log-space daily Fourier regression + AR residual, refitted each epoch
+    harmonics: 3
+    ar_order: 12
+    window_days: 2.0
+    min_train_days: 1.0
+  hpa:
+    tolerance: 0.1          # no change while |utilisation / target - 1| <= tolerance
+    window_epochs: 5        # scale-down stabilisation window
+  margin:                   # empirical safety margin (+m controllers, MPC-D+m)
+    q: 0.9
+    window_epochs: 60
+  mpc_even:                 # MPC-E
+    horizon_epochs: 8
+    w_over: 10.0
+    lam_inst: 0.25
+    lam_switch: 1.0
+    tail_h: 6.0             # coarse tail of the horizon (move-blocking)
+    block_min: 15.0         # tail block length
+  mpc_dist:                 # MPC-D
+    horizon_epochs: 60
+    w_over: 10.0
+    lam_inst: 0.25
+    lam_switch: 1.0
+    lam_mig: 0.2            # per 1000 migrated sessions
+    tail_h: 6.0
+    block_min: 15.0
+  mpc_joint:                # MPC-J
+    horizon_epochs: 8
+    w_over: 10.0
+    lam_inst: 0.25
+    lam_switch: 1.0
+    tail_h: 6.0
+    block_min: 15.0
+    tie: 0.01               # L1 pull toward the headroom-proportional split
+
+measure:
+  qos_threshold: 85.0       # UpfOI above which critical sessions count as violated

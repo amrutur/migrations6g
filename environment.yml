@@ -1,0 +1,17 @@
+# Versions used for the paper's runs (Python 3.12). Newer versions should work; results then match the paper's
+# conclusions and intervals, not its exact digits (see README, Determinism).
+name: migrations6g
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - numpy=2.4
+  - scipy=1.18
+  - pyyaml=6.0
+  - matplotlib=3.11
+  - pytest=9.2
+  - pytest-xdist=3.8
+  - pip
+  - pip:
+      - cvxpy==1.9.2
+      - highspy==1.15.1
+      - clarabel==0.11.1

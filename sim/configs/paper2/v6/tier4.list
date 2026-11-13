@@ -1,0 +1,11 @@
+# tier4: one config per PBS array element
+sim/configs/paper2/v6/tier4/sens_delay_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_delay_capped_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_cpu_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_cpu_fill_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_upfoi_02_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_upfoi_00_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_beta_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_long_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_heavy_v6s10.yaml
+sim/configs/paper2/v6/tier4/sens_short_lifecycle_v6s10.yaml

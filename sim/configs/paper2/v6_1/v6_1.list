@@ -1,0 +1,12 @@
+# v6.1: one config per PBS array element; rerun of the routine-migration configs + identity
+sim/configs/paper2/v6_1/tier2/capped_mig_rb_v61s10.yaml
+sim/configs/paper2/v6_1/tier2/capped_mig_md_v61s10.yaml
+sim/configs/paper2/v6_1/tier2/capped_tol_v61s10.yaml
+sim/configs/paper2/v6_1/tier2/capped_xbudget_tt_v61s10.yaml
+sim/configs/paper2/v6_1/tier2/capped_xbudget_gm_v61s10.yaml
+sim/configs/paper2/v6_1/tier3/lifetimes_v61s10.yaml
+sim/configs/paper2/v6_1/tier3/routine_scope_v61s10.yaml
+sim/configs/paper2/v6_1/tier4/sens_delay_v61s10.yaml
+sim/configs/paper2/v6_1/tier4/sens_delay_capped_v61s10.yaml
+sim/configs/paper2/v6_1/ident/ident_count_v61s10.yaml
+sim/configs/paper2/v6_1/ident/ident_capped_jsqr_v61s10.yaml

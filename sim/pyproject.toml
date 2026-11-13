@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "upfsim"
+dynamic = ["version"]
+description = "Session-level simulator of multi-site UPF placement, instance count and session migration"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "cvxpy>=1.5", "highspy", "clarabel", "pyyaml"]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-xdist"]
+
+[project.scripts]
+upfsim = "upfsim.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "upfsim.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["upfsim*"]
+
+[tool.setuptools.package-data]
+upfsim = ["defaults.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore:invalid value encountered in reduce:RuntimeWarning"]

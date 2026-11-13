@@ -1,0 +1,1072 @@
+[
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.57)",
+  "p99": 62.71321166826613,
+  "peak": 77.38281564557357,
+  "over100": 0.0,
+  "over60": 0.019560185185185184,
+  "above60": 0.005668347117088302,
+  "qos_viol": 0.005722001199667256,
+  "blocked": 0.0,
+  "inst_h": 1096.9833333333333,
+  "cap_h": 1096.9833333333333,
+  "routine_requested": 471155,
+  "n_scale_out": 81,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.04913194444444444,
+   "60": 0.019560185185185184,
+   "70": 0.0010416666666666667,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.0026041666666666665,
+  "sat_pairs": 0.0002944595904980936,
+  "mig_per_sess_day": {
+   "routine": 0.28290530394744934,
+   "fill": 1.497905690947245,
+   "evac": 1.4712498873196933,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 471155,
+   "fill": 2494636,
+   "evac": 2450243,
+   "forced": 0
+  },
+  "drain_s_mean": 34.81481481481482,
+  "n_scale_in": 81,
+  "n_refused": 31,
+  "solver": {},
+  "max_src_out_epoch": 50976.0,
+  "wall": 622.1996388947591,
+  "mig_x_total": {
+   "routine": 462968,
+   "fill": 0,
+   "evac": 1041
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2779894148591074,
+   "fill": 0.0,
+   "evac": 0.0006250690779240266
+  },
+  "imb": {
+   "load": 0.5504640835147026,
+   "sess": 0.5409566938039588,
+   "thr": 0.8675277525628335
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.57,
+  "spinup": 120.0,
+  "seed": 1,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.57,
+   "spinup_s": 120,
+   "seed": 1
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.34)",
+  "p99": 67.68862940658306,
+  "peak": 75.91108525525854,
+  "over100": 0.0,
+  "over60": 0.020949074074074075,
+  "above60": 0.0068816194078405645,
+  "qos_viol": 0.006482722466191642,
+  "blocked": 0.0,
+  "inst_h": 1031.5416666666667,
+  "cap_h": 1031.5416666666667,
+  "routine_requested": 436419,
+  "n_scale_out": 79,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.051099537037037034,
+   "60": 0.020949074074074075,
+   "70": 0.007581018518518518,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.013541666666666667,
+  "sat_pairs": 0.0012769737073003479,
+  "mig_per_sess_day": {
+   "routine": 0.2620761660566707,
+   "fill": 1.484756581272742,
+   "evac": 1.483787950539778,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 436419,
+   "fill": 2472472,
+   "evac": 2470859,
+   "forced": 0
+  },
+  "drain_s_mean": 36.075949367088604,
+  "n_scale_in": 79,
+  "n_refused": 25,
+  "solver": {},
+  "max_src_out_epoch": 52899.0,
+  "wall": 620.4284050911665,
+  "mig_x_total": {
+   "routine": 421535,
+   "fill": 0,
+   "evac": 6744
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.25313810044635704,
+   "fill": 0.0,
+   "evac": 0.004049873318728532
+  },
+  "imb": {
+   "load": 0.4939769115639945,
+   "sess": 0.48300683413778045,
+   "thr": 0.7532600244518408
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.34,
+  "spinup": 120.0,
+  "seed": 2,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.34,
+   "spinup_s": 120,
+   "seed": 2
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.91)",
+  "p99": 64.54747940114768,
+  "peak": 75.09061873902752,
+  "over100": 0.0,
+  "over60": 0.017708333333333333,
+  "above60": 0.005478828756490552,
+  "qos_viol": 0.005400840680415339,
+  "blocked": 0.0,
+  "inst_h": 1040.0666666666666,
+  "cap_h": 1040.0666666666666,
+  "routine_requested": 510837,
+  "n_scale_out": 67,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.045196759259259256,
+   "60": 0.017708333333333333,
+   "70": 0.003472222222222222,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.0022569444444444442,
+  "sat_pairs": 0.00044965472940420746,
+  "mig_per_sess_day": {
+   "routine": 0.30661709479121746,
+   "fill": 1.2995043470201546,
+   "evac": 1.2765559478533899,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 510837,
+   "fill": 2165029,
+   "evac": 2126796,
+   "forced": 0
+  },
+  "drain_s_mean": 37.27272727272727,
+  "n_scale_in": 66,
+  "n_refused": 31,
+  "solver": {},
+  "max_src_out_epoch": 58462.0,
+  "wall": 636.7013581069186,
+  "mig_x_total": {
+   "routine": 503889,
+   "fill": 0,
+   "evac": 8771
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.30244673208332945,
+   "fill": 0.0,
+   "evac": 0.005264572727531029
+  },
+  "imb": {
+   "load": 0.5100438685672892,
+   "sess": 0.37615799531434135,
+   "thr": 0.7170032430630326
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.91,
+  "spinup": 120.0,
+  "seed": 3,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.91,
+   "spinup_s": 120,
+   "seed": 3
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.69)",
+  "p99": 67.27232677055609,
+  "peak": 76.60472881792812,
+  "over100": 0.0,
+  "over60": 0.020891203703703703,
+  "above60": 0.006107654977965576,
+  "qos_viol": 0.006061662046069206,
+  "blocked": 0.0,
+  "inst_h": 1106.4416666666666,
+  "cap_h": 1106.4416666666666,
+  "routine_requested": 532253,
+  "n_scale_out": 120,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.06620370370370371,
+   "60": 0.020891203703703703,
+   "70": 0.0061342592592592594,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.006076388888888889,
+  "sat_pairs": 0.0012547905028988684,
+  "mig_per_sess_day": {
+   "routine": 0.31987585258707985,
+   "fill": 2.080414543001326,
+   "evac": 2.0565320162594234,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 532253,
+   "fill": 3461677,
+   "evac": 3421938,
+   "forced": 0
+  },
+  "drain_s_mean": 33.25,
+  "n_scale_in": 120,
+  "n_refused": 40,
+  "solver": {},
+  "max_src_out_epoch": 49568.0,
+  "wall": 658.7001930614933,
+  "mig_x_total": {
+   "routine": 484816,
+   "fill": 0,
+   "evac": 16388
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.29136694644813216,
+   "fill": 0.0,
+   "evac": 0.009848935510362674
+  },
+  "imb": {
+   "load": 0.612717702275767,
+   "sess": 0.4178647639405583,
+   "thr": 0.772869833524883
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.69,
+  "spinup": 120.0,
+  "seed": 4,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.69,
+   "spinup_s": 120,
+   "seed": 4
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.06)",
+  "p99": 61.84822969323231,
+  "peak": 77.61624233397443,
+  "over100": 0.0,
+  "over60": 0.013483796296296296,
+  "above60": 0.004191322176629188,
+  "qos_viol": 0.0041350395113963975,
+  "blocked": 0.0,
+  "inst_h": 1013.2527777777777,
+  "cap_h": 1013.2527777777777,
+  "routine_requested": 439382,
+  "n_scale_out": 77,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.04380787037037037,
+   "60": 0.013483796296296296,
+   "70": 0.0028935185185185184,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.0020833333333333333,
+  "sat_pairs": 0.00048371980530277837,
+  "mig_per_sess_day": {
+   "routine": 0.2637820225727324,
+   "fill": 1.4375352385361668,
+   "evac": 1.3699612894514488,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 439382,
+   "fill": 2394504,
+   "evac": 2281946,
+   "forced": 0
+  },
+  "drain_s_mean": 35.6578947368421,
+  "n_scale_in": 76,
+  "n_refused": 30,
+  "solver": {},
+  "max_src_out_epoch": 53426.0,
+  "wall": 660.3083801837638,
+  "mig_x_total": {
+   "routine": 410178,
+   "fill": 0,
+   "evac": 1047
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2462494650550961,
+   "fill": 0.0,
+   "evac": 0.000628564159737201
+  },
+  "imb": {
+   "load": 0.5001550078993886,
+   "sess": 0.37186782906677057,
+   "thr": 0.7400214198641946
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.06,
+  "spinup": 120.0,
+  "seed": 5,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.06,
+   "spinup_s": 120,
+   "seed": 5
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.7)",
+  "p99": 75.00228061729841,
+  "peak": 79.8846041641468,
+  "over100": 0.0,
+  "over60": 0.031886574074074074,
+  "above60": 0.01048933553496138,
+  "qos_viol": 0.010060164395088845,
+  "blocked": 0.0,
+  "inst_h": 1058.0083333333334,
+  "cap_h": 1058.0083333333334,
+  "routine_requested": 516953,
+  "n_scale_out": 97,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.060300925925925924,
+   "60": 0.031886574074074074,
+   "70": 0.01898148148148148,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.024189814814814813,
+  "sat_pairs": 0.006302028605363439,
+  "mig_per_sess_day": {
+   "routine": 0.31095996266285375,
+   "fill": 1.7075600010258112,
+   "evac": 1.7102355825853037,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 516953,
+   "fill": 2838720,
+   "evac": 2843168,
+   "forced": 0
+  },
+  "drain_s_mean": 34.329896907216494,
+  "n_scale_in": 97,
+  "n_refused": 29,
+  "solver": {},
+  "max_src_out_epoch": 54111.0,
+  "wall": 612.9628058141097,
+  "mig_x_total": {
+   "routine": 487362,
+   "fill": 0,
+   "evac": 15778
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2931602473015801,
+   "fill": 0.0,
+   "evac": 0.009490855630772056
+  },
+  "imb": {
+   "load": 0.5514280116311321,
+   "sess": 0.5308365777612444,
+   "thr": 0.8737214441157719
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.7,
+  "spinup": 120.0,
+  "seed": 6,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.7,
+   "spinup_s": 120,
+   "seed": 6
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.13)",
+  "p99": 69.45875331972205,
+  "peak": 77.89207841122672,
+  "over100": 0.0,
+  "over60": 0.03518518518518519,
+  "above60": 0.010158004586973947,
+  "qos_viol": 0.010081978090073166,
+  "blocked": 0.0,
+  "inst_h": 1054.0416666666667,
+  "cap_h": 1054.0416666666667,
+  "routine_requested": 489018,
+  "n_scale_out": 119,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.05925925925925926,
+   "60": 0.03518518518518519,
+   "70": 0.007638888888888889,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.018865740740740742,
+  "sat_pairs": 0.0014311147087377356,
+  "mig_per_sess_day": {
+   "routine": 0.2939559245842255,
+   "fill": 2.1116306993261866,
+   "evac": 2.0867084824890516,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 489018,
+   "fill": 3512858,
+   "evac": 3471398,
+   "forced": 0
+  },
+  "drain_s_mean": 35.04201680672269,
+  "n_scale_in": 119,
+  "n_refused": 40,
+  "solver": {},
+  "max_src_out_epoch": 52734.0,
+  "wall": 702.6762052206323,
+  "mig_x_total": {
+   "routine": 444850,
+   "fill": 0,
+   "evac": 29492
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2674058890496724,
+   "fill": 0.0,
+   "evac": 0.017728075710583203
+  },
+  "imb": {
+   "load": 0.5447455484716394,
+   "sess": 0.4264764998835669,
+   "thr": 0.8040146821282207
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.13,
+  "spinup": 120.0,
+  "seed": 7,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.13,
+   "spinup_s": 120,
+   "seed": 7
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(48.78)",
+  "p99": 63.206011136650126,
+  "peak": 78.29764025257484,
+  "over100": 0.0,
+  "over60": 0.01273148148148148,
+  "above60": 0.004473065098622833,
+  "qos_viol": 0.0040949643576419,
+  "blocked": 0.0,
+  "inst_h": 996.5805555555555,
+  "cap_h": 996.5805555555555,
+  "routine_requested": 408238,
+  "n_scale_out": 108,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.038252314814814815,
+   "60": 0.01273148148148148,
+   "70": 0.004918981481481482,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.003935185185185185,
+  "sat_pairs": 0.0010798018311872506,
+  "mig_per_sess_day": {
+   "routine": 0.24533377149678937,
+   "fill": 2.102369400992474,
+   "evac": 2.0307977421802574,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 408238,
+   "fill": 3498365,
+   "evac": 3379269,
+   "forced": 0
+  },
+  "drain_s_mean": 36.698113207547166,
+  "n_scale_in": 106,
+  "n_refused": 43,
+  "solver": {},
+  "max_src_out_epoch": 51966.0,
+  "wall": 654.1842419374734,
+  "mig_x_total": {
+   "routine": 399534,
+   "fill": 0,
+   "evac": 25268
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2401030356341111,
+   "fill": 0.0,
+   "evac": 0.015184999285174026
+  },
+  "imb": {
+   "load": 0.4715077285379954,
+   "sess": 0.41472227025601016,
+   "thr": 0.6565812054970437
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 48.78,
+  "spinup": 120.0,
+  "seed": 8,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 48.78,
+   "spinup_s": 120,
+   "seed": 8
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(47.64)",
+  "p99": 64.7365986086075,
+  "peak": 75.89674853405066,
+  "over100": 0.0,
+  "over60": 0.018113425925925925,
+  "above60": 0.006295459898308372,
+  "qos_viol": 0.0060926319544865595,
+  "blocked": 0.0,
+  "inst_h": 1004.2861111111112,
+  "cap_h": 1004.2861111111112,
+  "routine_requested": 448557,
+  "n_scale_out": 54,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.04247685185185185,
+   "60": 0.018113425925925925,
+   "70": 0.003935185185185185,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.003414351851851852,
+  "sat_pairs": 0.00020781667798113024,
+  "mig_per_sess_day": {
+   "routine": 0.269564092428166,
+   "fill": 1.079326676604797,
+   "evac": 1.0362493782695947,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 448557,
+   "fill": 1796009,
+   "evac": 1724328,
+   "forced": 0
+  },
+  "drain_s_mean": 37.54716981132076,
+  "n_scale_in": 53,
+  "n_refused": 28,
+  "solver": {},
+  "max_src_out_epoch": 53318.0,
+  "wall": 674.9582031797618,
+  "mig_x_total": {
+   "routine": 444082,
+   "fill": 0,
+   "evac": 0
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.2668748036340639,
+   "fill": 0.0,
+   "evac": 0.0
+  },
+  "imb": {
+   "load": 0.4435790076089151,
+   "sess": 0.37720882918159193,
+   "thr": 0.6883873597920636
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 47.64,
+  "spinup": 120.0,
+  "seed": 9,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 47.64,
+   "spinup_s": 120,
+   "seed": 9
+  }
+ },
+ {
+  "policy": "jsq+greedy~r300",
+  "ctrl": "mpc-dist(47.85)",
+  "p99": 55.65129087496192,
+  "peak": 68.32810135435399,
+  "over100": 0.0,
+  "over60": 0.001388888888888889,
+  "above60": 0.0003707261176549888,
+  "qos_viol": 0.0003779582307337864,
+  "blocked": 0.0,
+  "inst_h": 990.8166666666667,
+  "cap_h": 990.8166666666667,
+  "routine_requested": 412154,
+  "n_scale_out": 53,
+  "n_reuse": 0,
+  "drain_departures": 0,
+  "exposure": {
+   "50": 0.02349537037037037,
+   "60": 0.001388888888888889,
+   "70": 0.0,
+   "85": 0.0,
+   "100": 0.0
+  },
+  "sat_time": 0.0,
+  "sat_pairs": 0.0,
+  "mig_per_sess_day": {
+   "routine": 0.2474404979149784,
+   "fill": 1.0592679923431745,
+   "evac": 1.0360791133514238,
+   "forced": 0.0
+  },
+  "mig_total": {
+   "routine": 412154,
+   "fill": 1764390,
+   "evac": 1725765,
+   "forced": 0
+  },
+  "drain_s_mean": 37.35849056603774,
+  "n_scale_in": 53,
+  "n_refused": 39,
+  "solver": {},
+  "max_src_out_epoch": 52008.0,
+  "wall": 711.9405079493299,
+  "mig_x_total": {
+   "routine": 404162,
+   "fill": 0,
+   "evac": 0
+  },
+  "mig_x_per_sess_day": {
+   "routine": 0.24264242617641343,
+   "fill": 0.0,
+   "evac": 0.0
+  },
+  "imb": {
+   "load": 0.42816157970353164,
+   "sess": 0.33967929948812337,
+   "thr": 0.6512984975906885
+  },
+  "policy_key": "greedyr@1e-3",
+  "ctrl_key": "mpc-dist",
+  "target": 47.85,
+  "spinup": 120.0,
+  "seed": 10,
+  "model": "fit",
+  "warmup_h": 30,
+  "duration_h": 78,
+  "rush_h": [
+   38.0,
+   40.0
+  ],
+  "rush_ramp_min": 0.0,
+  "smf": 1,
+  "tau": 0,
+  "site_slots": [
+   8,
+   16,
+   16,
+   16
+  ],
+  "cap_factor": null,
+  "dwell": [
+   0.2,
+   1800.0,
+   86400.0
+  ],
+  "qos_thr": 60.0,
+  "life": "default",
+  "obs_mode": "report",
+  "d_u": 300,
+  "obs_err": 0.0,
+  "evac_scope": "site_first",
+  "mu": 1000.0,
+  "drain_min": 0.0,
+  "no_fill": false,
+  "evac_release": false,
+  "config": "confirm_capped_gm1",
+  "config_digest": "14b6b98b1f8d",
+  "upfsim": "5.0.0",
+  "git": "725992d",
+  "job": {
+   "policy": "greedyr@1e-3",
+   "controller": "mpc-dist",
+   "target": 47.85,
+   "spinup_s": 120,
+   "seed": 10
+  }
+ }
+]

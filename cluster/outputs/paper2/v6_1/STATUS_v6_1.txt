@@ -1,0 +1,26 @@
+capped_mig_rb_v61s10           rows   770 /   770  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+capped_mig_md_v61s10           rows   770 /   770  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+capped_tol_v61s10              rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+capped_xbudget_tt_v61s10       rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+capped_xbudget_gm_v61s10       rows   140 /   140  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+lifetimes_v61s10               rows  1470 /  1470  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+routine_scope_v61s10           rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+sens_delay_v61s10              rows   560 /   560  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+sens_delay_capped_v61s10       rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+ident_count_v61s10             rows   280 /   280  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+ident_capped_jsqr_v61s10       rows    70 /    70  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_count_mpce_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_count_mpcd_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_count_hpa_v61s10       rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_count_slow15_v61s10    rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_joint_mpcj_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_capped_gm1_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_capped_gm3_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_capped_tt1_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_capped_tt3_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+confirm_capped_ttm_v61s10      rows    10 /  <=10  errors 0  seeds [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]  git ['d6731a5']  fallbacks {}
+
+21 of 21 files; missing: []
+row-count mismatches: []
+TOTAL errors: 0
+TOTAL solver fallbacks/failures: {}

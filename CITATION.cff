@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this simulator or its results, please cite the paper."
+title: "migrations6g: simulator, configurations and results for 'Migration Matters Most'"
+abstract: >-
+  Session-level simulator of multi-site cellular user planes (UPF placement, instance count and session
+  migration with an explicit information structure), with the configurations, raw results and analysis that
+  reproduce every number of the paper "Migration Matters Most: What Decides Energy and Overload in Multi-Site
+  Cellular User Planes".
+type: software
+authors:
+  - given-names: Bharadwaj
+    family-names: Amrutur
+    affiliation: "Indian Institute of Science, Bangalore"
+repository-code: "https://github.com/amrutur/migrations6g"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-11-13"
+keywords:
+  - 5G core
+  - user-plane function
+  - session migration
+  - autoscaling
+  - energy efficiency
+  - standardization
+preferred-citation:
+  type: article
+  title: "Migration Matters Most: What Decides Energy and Overload in Multi-Site Cellular User Planes"
+  authors:
+    - given-names: Bharadwaj
+      family-names: Amrutur
+  year: 2026
+  notes: "Preprint, paper/migration_matters_most.pdf"
