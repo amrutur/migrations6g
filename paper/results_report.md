@@ -3,6 +3,7 @@
 Data: cluster/outputs/paper2/v6/*.json (48 configs, seeds 1-10; report-mode information, oracle cells in tier 5).
 v6.1 (blind routine moves dealt to receivers independently of hidden type): the configs with routine migration are read from cluster/outputs/paper2/v6_1/*_v61s10.json when present,
 and the confirmation rows from v6_1/confirm_*_v61s10.json (cluster), else docs/figures/data/v6_confirm_*.json.
+v6.2 (slot-aware placement at the capped edge site, the paper's Sec. VII-D): cluster/outputs/paper2/v6_2 (section 12).
 
 Three matchings, as in the paper (Sec. VI):
   * equal instance-hours (`frontier.paired`): seed s is compared at the reference's own instance-hours at target 48;
@@ -1487,3 +1488,53 @@ Blind share: routine moves of unreported sessions / all routine moves (v6.1 rows
 | load_random_d300 | 49.7 | 0.24 / 0.41 | +1109 | +0.5 | +1.0 | +0.5 | -0.000 |
 | load_heavy_d300 | 69.0 | 0.90 / 1.00 | -16910 | -7.4 | +31.7 | +0.2 | +0.045 |
 | count_heavy_d300 | 145.8 | 0.97 / 1.00 | -26 | -0.0 | +105.5 | +0.2 | +0.027 |
+
+## 12. v6.2: slot-aware placement at the capped edge site (direct runs at JSQ-R's instance-hours)
+
+Site 0 at 8 slots, MPC-D, default lifecycle unless stated. Each cell is rerun at the target whose instance-hours match the JSQ-R reference's at target 48 in that seed (`v6_2/extra/confirm.py`); the differences are seed-paired, ± is the 95 % t half-width. JSQ-SLOT ranks the sites by load per usable UPF slot, then takes the least loaded UPF of the site (rate-smoothed view). The capped-site numbers in the paper's Sec. VII-D come from this section; section 4 holds the earlier sweeps of the same site.
+
+### 12a. Each cell
+
+| cell | n | p99 | peak | exposure, % points | moves/sess-day | cross-site moves/sess-day | scale-outs | inst-h | throughput above capacity, % of time |
+|---|---|---|---|---|---|---|---|---|---|
+| JSQ-R (reference, target 48) | 10 | 73.71 | 78.05 | 1.40 | 5.56 | 0.011 | 150 | 1035.7 | 1.50 |
+| JSQ-R+GM 0.1% | 10 | 65.80 | 77.62 | 0.64 | 3.82 | 0.276 | 96 | 1035.9 | 1.01 |
+| TWO-TIER+M 0.3% | 10 | 66.63 | 77.89 | 0.80 | 7.77 | 0.242 | 228 | 1038.1 | 0.40 |
+| JSQ-SLOT | 10 | 63.03 | 81.04 | 0.43 | 7.66 | 0.076 | 210 | 1035.9 | 0.50 |
+| JSQ-SLOT+GM 0.1% | 10 | 61.43 | 78.18 | 0.29 | 4.23 | 0.395 | 103 | 1037.9 | 0.55 |
+| JSQ-SLOT, evacuation within the site | 10 | 60.00 | 84.41 | 0.27 | 7.15 | 0.000 | 211 | 1035.7 | 0.41 |
+
+### 12b. Against the JSQ-R reference (paired)
+
+| cell | n | Δ p99 | Δ peak | Δ exposure, % points | Δ moves/sess-day | Δ cross-site moves/sess-day | Δ scale-outs | Δ inst-h | Δ throughput above capacity, % of time |
+|---|---|---|---|---|---|---|---|---|---|
+| JSQ-R+GM 0.1% | 10 | -7.90 ± 0.81 | -0.43 ± 2.23 | -0.77 ± 0.18 | -1.74 ± 0.90 | +0.265 ± 0.024 | -54 ± 26 | +0.1 ± 5.5 | -0.49 ± 0.36 |
+| TWO-TIER+M 0.3% | 10 | -7.08 ± 1.82 | -0.16 ± 4.27 | -0.61 ± 0.24 | +2.21 ± 1.62 | +0.232 ± 0.027 | +77 ± 51 | +2.3 ± 4.1 | -1.10 ± 0.79 |
+| JSQ-SLOT | 10 | -10.68 ± 2.72 | +2.99 ± 3.95 | -0.97 ± 0.30 | +2.10 ± 1.59 | +0.065 ± 0.049 | +60 ± 45 | +0.1 ± 3.3 | -1.00 ± 0.76 |
+| JSQ-SLOT+GM 0.1% | 10 | -12.28 ± 1.91 | +0.14 ± 2.06 | -1.12 ± 0.12 | -1.33 ± 1.43 | +0.384 ± 0.035 | -48 ± 41 | +2.2 ± 4.9 | -0.95 ± 0.83 |
+| JSQ-SLOT, evacuation within the site | 10 | -13.71 ± 2.08 | +6.36 ± 3.85 | -1.13 ± 0.16 | +1.58 ± 1.23 | -0.011 ± 0.009 | +61 ± 37 | -0.0 ± 1.6 | -1.10 ± 0.80 |
+
+### 12c. Head to head (paired; first minus second). p99: 'equivalent' only if the interval lies inside ±2 points
+
+| pair | n | Δ p99 | Δ peak | Δ exposure, % points | Δ moves/sess-day | Δ cross-site moves/sess-day | Δ scale-outs | Δ inst-h | Δ throughput above capacity, % of time | p99 verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| TWO-TIER+M 0.3% − JSQ-R+GM 0.1% | 10 | +0.83 ± 1.93 | +0.28 ± 3.37 | +0.16 ± 0.10 | +3.95 ± 1.87 | -0.033 ± 0.032 | +131 ± 58 | +2.2 ± 7.4 | -0.61 ± 0.54 | unresolved |
+| JSQ-SLOT − JSQ-R+GM 0.1% | 10 | -2.77 ± 2.39 | +3.42 ± 3.55 | -0.20 ± 0.21 | +3.84 ± 1.57 | -0.200 ± 0.053 | +114 ± 42 | -0.0 ± 5.7 | -0.51 ± 0.55 | resolved |
+| JSQ-SLOT − TWO-TIER+M 0.3% | 10 | -3.60 ± 2.67 | +3.15 ± 5.72 | -0.36 ± 0.15 | -0.11 ± 1.50 | -0.167 ± 0.043 | -17 ± 48 | -2.2 ± 4.8 | +0.11 ± 0.24 | resolved |
+| JSQ-SLOT+GM 0.1% − JSQ-SLOT | 10 | -1.60 ± 2.96 | -2.86 ± 3.75 | -0.15 ± 0.24 | -3.43 ± 1.25 | +0.320 ± 0.044 | -108 ± 36 | +2.1 ± 5.5 | +0.05 ± 0.29 | unresolved |
+| JSQ-SLOT, evacuation within the site − JSQ-SLOT | 10 | -3.03 ± 3.43 | +3.37 ± 4.17 | -0.16 ± 0.31 | -0.51 ± 1.74 | -0.076 ± 0.048 | +1 ± 55 | -0.2 ± 3.1 | -0.10 ± 0.46 | unresolved |
+| JSQ-SLOT, evacuation within the site − JSQ-R+GM 0.1% | 10 | -5.80 ± 2.18 | +6.79 ± 3.50 | -0.36 ± 0.16 | +3.33 ± 1.14 | -0.276 ± 0.021 | +115 ± 32 | -0.2 ± 5.1 | -0.60 ± 0.51 | resolved |
+
+## 13. Throughput above capacity (a physical limit beside the load score)
+
+Share of the measured time in which at least one UPF's throughput exceeds its throughput capacity (`sat_time`), and share of (UPF, step) pairs with UpfOI above 100 (`over100`); target 48, uncapped sites. The session term is not recorded separately. Capped site: section 12.
+
+| cell | n | p99 | throughput above capacity, % of time | UpfOI > 100, % of UPF-steps |
+|---|---|---|---|---|
+| default lifecycle, REACT | 10 | 49.5 | 0.08 ± 0.02 | 0.000 ± 0.000 |
+| default lifecycle, MPC-D | 10 | 50.1 | 0.07 ± 0.02 | 0.000 ± 0.000 |
+| no fill, REACT | 10 | 101.3 | 7.60 ± 3.80 | 0.171 ± 0.109 |
+| no fill, MPC-D | 10 | 98.3 | 13.78 ± 2.71 | 0.241 ± 0.318 |
+| fill-assist, evacuation by re-establishment after a 1 h drain, REACT | 10 | 48.9 | 0.08 ± 0.02 | 0.000 ± 0.000 |
+| standards-only, REACT | 10 | 99.1 | 8.66 ± 4.53 | 0.122 ± 0.098 |
+| fill by re-establishment, REACT | 10 | 48.9 | 0.07 ± 0.03 | 0.000 ± 0.000 |

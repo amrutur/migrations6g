@@ -6,6 +6,7 @@ keeps the general tools: `upfsim.analysis.frontier` (paired comparisons at equal
 
 ```
 configs/paper2/v6, v6_1   the paper's sweeps (tier lists for a cluster; extra/: single-machine scripts)
+configs/paper2/v6_2       the capped edge site with slot-aware placement (run on release 2.0.0)
 paper2/v6.py              every number in the paper, from the saved results
 paper2/params_table.py    the paper's parameter table, from the resolved configurations
 paper2/mixed_fleet.py     mixed fleet: energy at equal p99

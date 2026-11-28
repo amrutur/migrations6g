@@ -1,0 +1,13 @@
+# capped edge site, JSQ-R with the slot rule, evacuation inside the site only (MPC-D); v6.2
+base: ../../v6/base.yaml
+name: capped_slot_so_v62s10
+label: 'capped edge site: JSQ-R with the slot rule, evacuation inside the site only'
+output: cluster/outputs/paper2/v6_2/capped_slot_so_v62s10.json
+sweep:
+  policy: ['slot_jsq-rate300']
+  controller: [mpc-dist]
+topology:
+  sites:
+    0: {slots: 8}
+measure: {qos_threshold: 60.0}
+lifecycle: {evac_scope: site_only}

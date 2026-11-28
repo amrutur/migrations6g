@@ -1,0 +1,7 @@
+# v6.2: the slot rule at the capped edge site under the paper's protocol; one config per PBS array element
+docs/analysis/configs/paper2/v6_2/tier2/capped_tt3_v62s10.yaml
+docs/analysis/configs/paper2/v6_2/tier2/capped_jsqr_v62s10.yaml
+docs/analysis/configs/paper2/v6_2/tier2/capped_slot_v62s10.yaml
+docs/analysis/configs/paper2/v6_2/tier2/capped_slot_so_v62s10.yaml
+docs/analysis/configs/paper2/v6_2/tier2/capped_gm1_v62s10.yaml
+docs/analysis/configs/paper2/v6_2/tier2/capped_slot_gm1_v62s10.yaml

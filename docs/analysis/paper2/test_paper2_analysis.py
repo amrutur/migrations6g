@@ -76,3 +76,20 @@ def test_parameter_table_lists_base_values_and_variations(tmp_path):
     assert "capped edge site: [8, 16, 16, 16]" in out
 
 
+
+
+# ---- v6.2: the capped-site numbers quoted in the paper (Sec. VII-D) ----
+def test_v62_capped_site_numbers_quoted_in_the_paper():
+    import v6
+    C = v6.v62_cells()
+    if not C:
+        pytest.skip("v6.2 results not present")
+    near = lambda got, m, h: (round(got[0], 1), round(got[1], 1)) == (m, h)
+    assert near(v6.v62_diff(C, "slot", "JSQ-R", "p99"), -10.7, 2.7)
+    assert near(v6.v62_diff(C, "gm1", "JSQ-R", "p99"), -7.9, 0.8)
+    assert near(v6.v62_diff(C, "slot_gm1", "JSQ-R", "p99"), -12.3, 1.9)
+    assert near(v6.v62_diff(C, "slot_so", "JSQ-R", "p99"), -13.7, 2.1)
+    m, h, n = v6.v62_diff(C, "tt3", "gm1", "p99")              # LP against greedy migration: not equivalent
+    assert n == 10 and near((m, h), 0.8, 1.9) and abs(m) + h > 2
+    m, h, _ = v6.v62_diff(C, "slot_gm1", "slot", "p99")        # migration added to JSQ-SLOT: p99 unresolved
+    assert abs(m) < h

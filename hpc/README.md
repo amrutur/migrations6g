@@ -17,6 +17,8 @@ cluster (about 0.75 GB per worker; numerical libraries must stay single-threaded
 | v6 tier 4: sensitivities | `docs/analysis/configs/paper2/v6/tier4.list` | 10 | 4,340 | 8 h |
 | v6 tier 5: oracle, standards-compatible, hysteresis, fill 2×2, short sessions | `docs/analysis/configs/paper2/v6/tier5.list` | 8 | 2,420 | 8 h |
 | v6.1: routine-migration rerun + identity checks | `docs/analysis/configs/paper2/v6_1/v6_1.list` | 11 | 4,970 | 12 h |
+| v6.2: capped edge site, slot-aware placement | `docs/analysis/configs/paper2/v6_2/v6_2.list` | 6 | 420 | 8 h |
+| v6.2 direct runs (after the v6.2 array) | script `docs/analysis/configs/paper2/v6_2/extra/confirm.py` | 1 | 50 | 6 h |
 | v6.1 confirmation runs (after the v6.1 array) | script `docs/analysis/configs/paper2/v6_1/extra/confirm.py` | 1 | 100 | 6 h |
 
 Walltimes are for 60 workers on a 64-core node; the slowest jobs (LP-planned migration at the capped site) take

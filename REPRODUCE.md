@@ -25,7 +25,8 @@ Every `±` in the report and paper is a 95 % t half-width over ten seeds, paired
 | Seed spread (Sec. VII-B) | 2d | as Table V; traces `v6/extra/rush_trace.py --seed 6/10` |
 | Fill rule and session choice | 9a, 11 | `v6/tier5/fill_2x2_v6s10.yaml`; `v6/extra/light_fill.py`, `v6/extra/fill_trace.py` |
 | Required capability (Sec. VII-C) | 3 | `v6/tier1/req_*_v6s10.yaml` |
-| Capped edge site (Sec. VII-D) | 4, 8a | `v6_1/tier2/capped_*`, `v6/tier2/capped_place_v6s10.yaml`; direct runs `v6_1/extra/confirm.py` |
+| Capped edge site (Sec. VII-D) | 12 (earlier sweeps of the same site: 4, 8a) | `v6_2/tier2/capped_*_v62s10.yaml`; direct runs `v6_2/extra/confirm.py` |
+| Throughput above capacity (Sec. III-D, VII-B) | 13 | as Table V |
 | Mixed fleet, routine migration, short sessions, stale views, MPC-J | 5, 6, 9b | `v6/tier2/mixed_*`, `v6_1/tier3/*`, `v6/tier3/*`, `v6/tier5/short_delay_v6s10.yaml` |
 | Sensitivities | 7 | `v6/tier4/*`, `v6_1/tier4/*` |
 | Direct confirmations | 8 | `v6_1/extra/confirm.py` (cluster), `v6/extra/confirm.py` (workstation) |
@@ -48,7 +49,7 @@ confirm the headline cells (report section 8).
   `docs/analysis/configs/paper2/v6/extra/`, each documented in its header.
 
 Runtimes per job on one core: count-control and lifecycle runs 5–20 min; capped-site runs with LP-planned
-migration 35–60 min. The full `v6` sweep is 24,820 jobs; `v6_1` adds 4,970 plus 100 confirmation runs.
+migration 35–60 min. The full `v6` sweep is 24,820 jobs; `v6_1` adds 4,970 plus 100 confirmation runs; `v6_2` adds 420 plus 50.
 
 Regenerating `make_configs.py` output is not needed: the YAML files are committed. Rerun it only to change the
 experiment design.

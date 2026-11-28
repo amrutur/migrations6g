@@ -1,0 +1,12 @@
+# capped edge site, JSQ-R+GM with the slot rule (MPC-D); v6.2
+base: ../../v6/base.yaml
+name: capped_slot_gm1_v62s10
+label: 'capped edge site: JSQ-R+GM with the slot rule'
+output: cluster/outputs/paper2/v6_2/capped_slot_gm1_v62s10.json
+sweep:
+  policy: ['slot_greedyr@1e-3']
+  controller: [mpc-dist]
+topology:
+  sites:
+    0: {slots: 8}
+measure: {qos_threshold: 60.0}

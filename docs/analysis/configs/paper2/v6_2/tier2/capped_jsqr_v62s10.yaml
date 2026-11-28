@@ -1,0 +1,12 @@
+# capped edge site, JSQ-R, the reference (MPC-D); v6.2
+base: ../../v6/base.yaml
+name: capped_jsqr_v62s10
+label: 'capped edge site: JSQ-R, the reference'
+output: cluster/outputs/paper2/v6_2/capped_jsqr_v62s10.json
+sweep:
+  policy: ['jsq-rate300']
+  controller: [mpc-dist]
+topology:
+  sites:
+    0: {slots: 8}
+measure: {qos_threshold: 60.0}

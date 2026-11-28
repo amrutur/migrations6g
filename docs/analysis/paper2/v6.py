@@ -6,6 +6,7 @@
 Data: cluster/outputs/paper2/v6/*.json (48 configs, seeds 1-10; report-mode information, oracle cells in tier 5).
 v6.1 (blind routine moves dealt to receivers independently of hidden type): the configs with routine migration are read from cluster/outputs/paper2/v6_1/*_v61s10.json when present,
 and the confirmation rows from v6_1/confirm_*_v61s10.json (cluster), else docs/figures/data/v6_confirm_*.json.
+v6.2 (slot-aware placement at the capped edge site, the paper's Sec. VII-D): cluster/outputs/paper2/v6_2 (section 12).
 
 Three matchings, as in the paper (Sec. VI):
   * equal instance-hours (`frontier.paired`): seed s is compared at the reference's own instance-hours at target 48;
@@ -775,11 +776,113 @@ def fill_extra_section():
                   f"{e['l_sess']:+.1f} | {e['l_mean']:+.1f} | {e['l_burst']:+.1f} | {e['heavy_share']:+.3f} |")
 
 
+# ---------------------------------------------------------------------------------------------------- v6.2
+CL62 = ROOT / "cluster" / "outputs" / "paper2" / "v6_2"
+V62_REF = "JSQ-R"
+V62_CELLS = (("gm1", "JSQ-R+GM 0.1%"), ("tt3", "TWO-TIER+M 0.3%"), ("slot", "JSQ-SLOT"),
+             ("slot_gm1", "JSQ-SLOT+GM 0.1%"), ("slot_so", "JSQ-SLOT, evacuation within the site"))
+V62_PAIRS = (("tt3", "gm1"), ("slot", "gm1"), ("slot", "tt3"), ("slot_gm1", "slot"), ("slot_so", "slot"),
+             ("slot_so", "gm1"))
+
+
+def v62_cells():
+    """{cell: {seed: row}} of the v6.2 direct runs at the capped edge site (MPC-D): the JSQ-R reference at target 48
+    and each cell rerun at the target that matches the reference's instance-hours (v6_2/extra/confirm.py)."""
+    if not (CL62 / "capped_jsqr_v62s10.json").exists():
+        return {}
+    out = {V62_REF: {r["seed"]: r for r in json.load(open(CL62 / "capped_jsqr_v62s10.json"))
+                     if "error" not in r and r["target"] == T}}
+    for k, _ in V62_CELLS:
+        f = CL62 / f"confirm_{k}_v62s10.json"
+        if f.exists():
+            out[k] = {r["seed"]: r for r in json.load(open(f)) if "error" not in r}
+    return out
+
+
+V62_Q = (("p99", lambda r: r["p99"], 2), ("peak", lambda r: r["peak"], 2),
+         ("exposure, % points", lambda r: 100 * r["qos_viol"], 2),
+         ("moves/sess-day", lambda r: sum(r["mig_per_sess_day"].values()), 2),
+         ("cross-site moves/sess-day", lambda r: sum(r["mig_x_per_sess_day"].values()), 3),
+         ("scale-outs", lambda r: r["n_scale_out"], 0), ("inst-h", lambda r: r["inst_h"], 1),
+         ("throughput above capacity, % of time", lambda r: 100 * r["sat_time"], 2))
+
+
+def v62_diff(C, a, b, q):
+    """Seed-paired differences a - b of the quantity named q: (mean, half-width, n)."""
+    f = dict((n, g) for n, g, _ in V62_Q)[q]
+    ss = sorted(set(C[a]) & set(C[b]))
+    d = [f(C[a][s]) - f(C[b][s]) for s in ss]
+    return float(np.mean(d)), half(d), len(ss)
+
+
+def v62_section():
+    C = v62_cells()
+    if not C:
+        return
+    lab = dict(V62_CELLS, **{V62_REF: "JSQ-R (reference, target 48)"})
+    print("\n## 12. v6.2: slot-aware placement at the capped edge site (direct runs at JSQ-R's instance-hours)\n")
+    print("Site 0 at 8 slots, MPC-D, default lifecycle unless stated. Each cell is rerun at the target whose "
+          "instance-hours match the JSQ-R reference's at target 48 in that seed (`v6_2/extra/confirm.py`); the "
+          "differences are seed-paired, ± is the 95 % t half-width. JSQ-SLOT ranks the sites by load per usable "
+          "UPF slot, then takes the least loaded UPF of the site (rate-smoothed view). The capped-site numbers in "
+          "the paper's Sec. VII-D come from this section; section 4 holds the earlier sweeps of the same site.\n")
+    print("### 12a. Each cell\n")
+    print("| cell | n | " + " | ".join(n for n, _, _ in V62_Q) + " |")
+    print("|---|---|" + "---|" * len(V62_Q))
+    for k in (V62_REF,) + tuple(k for k, _ in V62_CELLS):
+        if k in C:
+            print(f"| {lab[k]} | {len(C[k])} | " + " | ".join(f"{np.mean([g(r) for r in C[k].values()]):.{dg}f}"
+                                                              for _, g, dg in V62_Q) + " |")
+    print("\n### 12b. Against the JSQ-R reference (paired)\n")
+    print("| cell | n | " + " | ".join("Δ " + n for n, _, _ in V62_Q) + " |")
+    print("|---|---|" + "---|" * len(V62_Q))
+    for k, _ in V62_CELLS:
+        if k in C:
+            ds = [v62_diff(C, k, V62_REF, n) for n, _, _ in V62_Q]
+            print(f"| {lab[k]} | {ds[0][2]} | " + " | ".join(f"{m:+.{dg}f} ± {h:.{dg}f}" for (m, h, _), (_, _, dg)
+                                                              in zip(ds, V62_Q)) + " |")
+    print("\n### 12c. Head to head (paired; first minus second). p99: 'equivalent' only if the interval lies "
+          "inside ±2 points\n")
+    print("| pair | n | " + " | ".join("Δ " + n for n, _, _ in V62_Q) + " | p99 verdict |")
+    print("|---|---|" + "---|" * (len(V62_Q) + 1))
+    for a, b in V62_PAIRS:
+        if a in C and b in C:
+            ds = [v62_diff(C, a, b, n) for n, _, _ in V62_Q]
+            m, h, _ = ds[0]
+            verdict = "equivalent" if abs(m) + h < 2 else ("resolved" if abs(m) > h else "unresolved")
+            print(f"| {lab[a]} − {lab[b]} | {ds[0][2]} | " + " | ".join(f"{m_:+.{dg}f} ± {h_:.{dg}f}" for (m_, h_, _), (_, _, dg)
+                                                                       in zip(ds, V62_Q)) + f" | {verdict} |")
+
+
+def saturation_section():
+    """The load score against a physical limit: share of time with some UPF's throughput above its capacity."""
+    cells = (("count_v6s10", ("jsq", "reactive"), "default lifecycle, REACT"),
+             ("count_v6s10", ("jsq", "mpc-dist"), "default lifecycle, MPC-D"),
+             ("lifecycle_nofill_v6s10", ("jsq", "reactive"), "no fill, REACT"),
+             ("lifecycle_nofill_v6s10", ("jsq", "mpc-dist"), "no fill, MPC-D"),
+             ("lifecycle_release_v6s10", ("jsq", "reactive"), "fill-assist, evacuation by re-establishment after a 1 h drain, REACT"),
+             ("standards_v6s10", ("jsq", "reactive"), "standards-only, REACT"),
+             ("standards_fill_v6s10", ("jsq", "reactive"), "fill by re-establishment, REACT"))
+    print("\n## 13. Throughput above capacity (a physical limit beside the load score)\n")
+    print("Share of the measured time in which at least one UPF's throughput exceeds its throughput capacity "
+          "(`sat_time`), and share of (UPF, step) pairs with UpfOI above 100 (`over100`); target 48, uncapped sites. "
+          "The session term is not recorded separately. Capped site: section 12.\n")
+    print("| cell | n | p99 | throughput above capacity, % of time | UpfOI > 100, % of UPF-steps |")
+    print("|---|---|---|---|---|")
+    for f, e, label in cells:
+        rr = at_target(load(f), e)
+        if rr:
+            print(f"| {label} | {len(rr)} | {np.mean([r['p99'] for r in rr]):.1f} | "
+                  f"{mse([100 * r['sat_time'] for r in rr], 2)} | {mse([100 * r['over100'] for r in rr], 3)} |")
+
+
+
 def main():
     print("# Paper 2, v6 results (generated by `python docs/analysis/paper2/v6.py`)\n")
     print(__doc__.split("\n\n", 2)[2])
     for f in (count_section, lifecycle_section, spread_section, required_section, capped_section, mixed_section, other_section,
-              sens_section, diag_section, confirm_section, rev_section, fill_extra_section):
+              sens_section, diag_section, confirm_section, rev_section, fill_extra_section, v62_section,
+              saturation_section):
         f()
 
 

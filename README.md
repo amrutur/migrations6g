@@ -69,9 +69,10 @@ its source.
 3. **The full sweeps on a cluster**: about 30,000 simulation jobs (minutes to an hour each); see
    [`hpc/README.md`](hpc/README.md).
 
-**Version 2.0.0 and the paper's digits.** The saved results were produced by release 1.0.0 (`upfsim` 5.x). This
+**Version 2.0.0 and the paper's digits.** The saved `v6` and `v6_1` results were produced by release 1.0.0 (`upfsim` 5.x);
+the `v6_2` results (the capped edge site, Sec. VII-D) by this release. This
 release contains the restructured simulator (`upfsim` 6.0), which draws its random numbers from named streams,
-so a rerun does not give the same trajectories as the saved rows. Level 1 above is unaffected: the analysis
+so a rerun does not give the same trajectories as the saved `v6` and `v6_1` rows. Level 1 above is unaffected: the analysis
 reproduces the paper's numbers from the saved results. For levels 2 and 3, check out tag `v1.0.0` to rerun the
 code that produced them. The paper's configurations here are converted to the current keys and run on 6.0; the
 full sweep has not been rerun on it.
@@ -93,17 +94,19 @@ on other hardware reproduces the paper's conclusions and intervals, not its exac
 | `docs/analysis/paper2/` | the analysis that turns the raw results into the paper's numbers |
 | `docs/analysis/configs/paper2/v6/` | the paper's experiments (tier lists for the cluster; `extra/` single-machine scripts) |
 | `docs/analysis/configs/paper2/v6_1/` | rerun of the routine-migration experiments and the confirmation runs (see below) |
+| `docs/analysis/configs/paper2/v6_2/` | the capped edge site with slot-aware placement, and its direct runs (see below) |
 | `cluster/outputs/paper2/v6*/` | raw results, one JSON file per configuration |
 | `docs/figures/` | figure script and the data of workstation-only runs (traces, fill diagnostics) |
 | `hpc/` | PBS and SLURM job scripts, single-machine runner, guide |
 | `docs/` | workload model, standards capability matrix, oracle formulation |
 | `paper/` | preprint, Figure 1, the generated results report |
 
-**Two result sets.** `v6` holds the full sweep (48 configurations). `v6_1` reruns the nine configurations that
+**Three result sets.** `v6` holds the full sweep (48 configurations). `v6_1` reruns the nine configurations that
 contain routine migration after a correction to how unclassified sessions are dealt to receiving UPFs, plus
 two identity configurations showing that the other `v6` results are unchanged bit for bit, and the direct
 confirmation runs. The analysis reads `v6_1` where it exists and `v6` otherwise; section 10 of the report
-documents the comparison.
+documents the comparison. `v6_2` holds the capped edge site with slot-aware placement (six configurations and
+five direct runs at the reference's instance-hours); section 12 of the report gives the numbers of Sec. VII-D.
 
 ## License
 
