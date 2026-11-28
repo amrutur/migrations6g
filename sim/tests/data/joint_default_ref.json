@@ -1,120 +1,120 @@
 {
- "jsq_default": {
-  "policy": "jsq",
-  "ctrl": "reactive(48)",
-  "p99": 48.395513084229144,
-  "peak": 49.460737227132256,
-  "over100": 0.0,
-  "over60": 0.0,
+ "greedy": {
   "above60": 0.0,
-  "qos_viol": 0.0,
   "blocked": 0.0,
-  "inst_h": 104.92777777777778,
+  "ctrl": "reactive(48)",
+  "drain_s_mean": 50.0,
+  "inst_h": 99.53888888888889,
+  "max_src_out_epoch": 52375.0,
   "mig_per_sess_day": {
-   "routine": 0.0,
-   "fill": 0.7825920285231595,
-   "evac": 0.4361508590400117,
-   "forced": 0.0
+   "evac": 0.8248427481124145,
+   "fill": 0.9799366146454954,
+   "forced": 0.0,
+   "routine": 0.021774114369485068
   },
   "mig_total": {
-   "routine": 0,
-   "fill": 169805,
-   "evac": 94635,
-   "forced": 0
+   "evac": 178840,
+   "fill": 212467,
+   "forced": 0,
+   "routine": 4721
   },
-  "drain_s_mean": 50.0,
-  "n_scale_in": 2,
   "n_refused": 0,
-  "solver": {},
-  "max_src_out_epoch": 47632.0
+  "n_scale_in": 4,
+  "over100": 0.0,
+  "over60": 0.0,
+  "p99": 48.42875703735521,
+  "peak": 49.13952609121507,
+  "policy": "jsq+greedy",
+  "qos_viol": 0.0,
+  "solver": {}
+ },
+ "jsq_default": {
+  "above60": 0.0,
+  "blocked": 0.0,
+  "ctrl": "reactive(48)",
+  "drain_s_mean": 55.0,
+  "inst_h": 105.44722222222222,
+  "max_src_out_epoch": 52208.0,
+  "mig_per_sess_day": {
+   "evac": 0.44245618021773464,
+   "fill": 0.779066937038728,
+   "forced": 0.0,
+   "routine": 0.0
+  },
+  "mig_total": {
+   "evac": 95986,
+   "fill": 169010,
+   "forced": 0,
+   "routine": 0
+  },
+  "n_refused": 0,
+  "n_scale_in": 2,
+  "over100": 0.0,
+  "over60": 0.0,
+  "p99": 48.378180102839806,
+  "peak": 49.109949796411264,
+  "policy": "jsq",
+  "qos_viol": 0.0,
+  "solver": {}
  },
  "jsq_immediate": {
-  "policy": "jsq",
-  "ctrl": "reactive(48)",
-  "p99": 48.395513084229144,
-  "peak": 49.460737227132256,
-  "over100": 0.0,
-  "over60": 0.0,
   "above60": 0.0,
-  "qos_viol": 0.0,
   "blocked": 0.0,
-  "inst_h": 104.92777777777778,
+  "ctrl": "reactive(48)",
+  "drain_s_mean": 55.0,
+  "inst_h": 105.44722222222222,
+  "max_src_out_epoch": 52208.0,
   "mig_per_sess_day": {
-   "routine": 0.0,
-   "fill": 0.7825920285231595,
-   "evac": 0.4361508590400117,
-   "forced": 0.0
+   "evac": 0.44245618021773464,
+   "fill": 0.779066937038728,
+   "forced": 0.0,
+   "routine": 0.0
   },
   "mig_total": {
-   "routine": 0,
-   "fill": 169805,
-   "evac": 94635,
-   "forced": 0
+   "evac": 95986,
+   "fill": 169010,
+   "forced": 0,
+   "routine": 0
   },
-  "drain_s_mean": 50.0,
+  "n_refused": 0,
   "n_scale_in": 2,
-  "n_refused": 0,
-  "solver": {},
-  "max_src_out_epoch": 47632.0
- },
- "greedy": {
-  "policy": "jsq+greedy",
-  "ctrl": "reactive(48)",
-  "p99": 48.52074399220173,
-  "peak": 49.18698252514109,
   "over100": 0.0,
   "over60": 0.0,
-  "above60": 0.0,
+  "p99": 48.378180102839806,
+  "peak": 49.109949796411264,
+  "policy": "jsq",
   "qos_viol": 0.0,
-  "blocked": 0.0,
-  "inst_h": 98.29444444444445,
-  "mig_per_sess_day": {
-   "routine": 0.02349879249041069,
-   "fill": 1.1238703296164336,
-   "evac": 1.1548946380692364,
-   "forced": 0.0
-  },
-  "mig_total": {
-   "routine": 5096,
-   "fill": 243725,
-   "evac": 250453,
-   "forced": 0
-  },
-  "drain_s_mean": 46.666666666666664,
-  "n_scale_in": 6,
-  "n_refused": 0,
-  "solver": {},
-  "max_src_out_epoch": 46872.0
+  "solver": {}
  },
  "twotier_mig": {
-  "policy": "2tier(V=1,z=2.33,mig)",
-  "ctrl": "reactive(48)",
-  "p99": 48.50431491455648,
-  "peak": 49.07614417946175,
-  "over100": 0.0,
-  "over60": 0.0,
   "above60": 0.0,
-  "qos_viol": 0.0,
   "blocked": 0.0,
-  "inst_h": 101.18611111111112,
+  "ctrl": "reactive(48)",
+  "drain_s_mean": 50.0,
+  "inst_h": 101.34166666666667,
+  "max_src_out_epoch": 49114.0,
   "mig_per_sess_day": {
-   "routine": 0.005278901605291097,
-   "fill": 0.8709726609288798,
-   "evac": 0.8313048273813475,
-   "forced": 0.0
+   "evac": 0.6498190810331979,
+   "fill": 0.7874173081529888,
+   "forced": 0.0,
+   "routine": 0.0017329983719783415
   },
   "mig_total": {
-   "routine": 1145,
-   "fill": 188915,
-   "evac": 180311,
-   "forced": 0
+   "evac": 140988,
+   "fill": 170842,
+   "forced": 0,
+   "routine": 376
   },
-  "drain_s_mean": 47.5,
-  "n_scale_in": 4,
   "n_refused": 0,
+  "n_scale_in": 3,
+  "over100": 0.0,
+  "over60": 0.0,
+  "p99": 48.00174037499998,
+  "peak": 48.860324811965825,
+  "policy": "2tier(V=1,z=2.33,mig)",
+  "qos_viol": 0.0,
   "solver": {
    "twotier_solves": 481
-  },
-  "max_src_out_epoch": 48127.0
+  }
  }
 }

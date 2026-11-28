@@ -1,6 +1,6 @@
 """Per-run solver statistics: how often each optimizer was solved and how often it fell back.
 
-A simulation runs in one process; `simulate4` resets the counters at its start and saves them in its result row
+A simulation runs in one process; `simulate` resets the counters at its start and saves them in its result row
 (`solver`), so "zero job errors" can be told apart from "every optimization succeeded".
 """
 STATS: dict = {}

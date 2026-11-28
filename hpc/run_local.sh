@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run the configs of a list file one after another on this machine, detached from the terminal, with a log.
-#   hpc/run_local.sh sim/configs/paper2/v6/tier1.list [WORKERS] [FIRST] [LAST]
+#   hpc/run_local.sh docs/analysis/configs/paper2/v6/tier1.list [WORKERS] [FIRST] [LAST]
 # runs list entries FIRST..LAST (default: all) with WORKERS processes (default: number of cores - 2).
 # Progress: tail -f runs/<list name>.log
 set -euo pipefail

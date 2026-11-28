@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run one Python script from the repository on one node, e.g. the confirmation runs, which need the sweep's rows:
-#   J=$(sbatch --parsable --export=ALL,LIST=sim/configs/paper2/v6_1/v6_1.list --array=1-11 hpc/slurm/upfsim_batch.slurm)
-#   sbatch --dependency=afterok:$J --export=ALL,SCRIPT=sim/configs/paper2/v6_1/extra/confirm.py hpc/slurm/upfsim_script.slurm
+#   J=$(sbatch --parsable --export=ALL,LIST=docs/analysis/configs/paper2/v6_1/v6_1.list --array=1-11 hpc/slurm/upfsim_batch.slurm)
+#   sbatch --dependency=afterok:$J --export=ALL,SCRIPT=docs/analysis/configs/paper2/v6_1/extra/confirm.py hpc/slurm/upfsim_script.slurm
 #SBATCH --job-name=upfsim-script
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -14,7 +14,7 @@
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
-: "${SCRIPT:?pass the script, e.g. --export=ALL,SCRIPT=sim/configs/paper2/v6_1/extra/confirm.py}"
+: "${SCRIPT:?pass the script, e.g. --export=ALL,SCRIPT=docs/analysis/configs/paper2/v6_1/extra/confirm.py}"
 WORKERS="${WORKERS:-60}"
 PY="${PY:-python}"
 

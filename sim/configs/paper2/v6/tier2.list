@@ -1,9 +1,0 @@
-# tier2: one config per PBS array element
-sim/configs/paper2/v6/tier2/capped_place_v6s10.yaml
-sim/configs/paper2/v6/tier2/capped_mig_rb_v6s10.yaml
-sim/configs/paper2/v6/tier2/capped_mig_md_v6s10.yaml
-sim/configs/paper2/v6/tier2/capped_tol_v6s10.yaml
-sim/configs/paper2/v6/tier2/capped_xbudget_tt_v6s10.yaml
-sim/configs/paper2/v6/tier2/capped_xbudget_gm_v6s10.yaml
-sim/configs/paper2/v6/tier2/mixed_md_v6s10.yaml
-sim/configs/paper2/v6/tier2/mixed_rb_v6s10.yaml

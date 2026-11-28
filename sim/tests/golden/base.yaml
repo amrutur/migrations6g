@@ -1,0 +1,20 @@
+# Golden-set base (tests/golden/cases.py): the paper2 v6 settings on a short run, 2 h warm-up and 4 h measured,
+# with the rush inside the measured window. Self-contained on purpose: it does not depend on any paper config.
+name: golden
+seeds: [1]
+sweep:
+  policy: [jsq]
+  controller: [reactive]
+  target: [48]
+time:
+  warmup_h: 2
+  measure_h: 4
+traffic:
+  events:
+    0: {window_h: [3.5, 4.5]}
+information:
+  mode: report
+  usage_report_delay_s: 300
+controllers:
+  mpc_even: {w_over: 10.0, lam_inst: 0.25, lam_switch: 1.0}
+  mpc_dist: {w_over: 10.0, lam_inst: 0.25, lam_switch: 1.0, lam_mig: 0.2}

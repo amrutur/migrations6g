@@ -1,6 +1,6 @@
 """Paper 2 figure: (a) instance-hours-overload frontier with seed points; (b, c) worst-UPF load and serving UPFs
 through the measured window, seed 1. Data: cluster/outputs/paper2/v6 and docs/figures/data/v6_rush_trace.json
-(sim/configs/paper2/v6/extra/rush_trace.py).
+(docs/analysis/configs/paper2/v6/extra/rush_trace.py).
 
     python docs/figures/make_paper2_fig.py        # writes paper/fig_frontier_rush.svg
 """

@@ -1,0 +1,10 @@
+# Two local rings of four sites; the last site of each ring is its gateway, and the gateways are linked.
+# A generated family: sites and links are expanded from `params` (see upfsim.topology.FAMILIES); entries under
+# `sites` then override single sites by index.
+family: ring_of_rings
+params: {rings: 2, sites_per_ring: 4, slots: 8}
+sites:
+  0: {slots: 11}
+access: {derive: links, attach_ms: 1.0, link_ms: 5.0, table: null}
+migration: {within_site: 0.0, cross_site: 1.0, pairs: null}
+capacity: {util: 0.55, cap_basis: 4, factor: null}

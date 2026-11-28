@@ -4,6 +4,10 @@ A config is a partial copy of `defaults.yaml`. `base:` names one file or a list 
 config) merged first, so a family of experiments shares one base and each file states only what differs. Every
 key must exist in the defaults (typos are errors), except under `sweep:`, where any dotted parameter path may be
 swept.
+
+Traffic and topology (SECTIONS) are files of their own: `traffic: path.yaml` (relative to the config, else to the
+packaged configs) replaces the default section; a mapping patches it. An entry of a list is addressed by its
+index: `topology.sites.0.slots: 8` as a path, or `sites: {0: {slots: 8}}` in a file.
 """
 from __future__ import annotations
 
@@ -16,6 +20,8 @@ from pathlib import Path
 
 import yaml
 
+SECTIONS = ("traffic", "topology")          # described by files of their own; validated by their builders
+OLD_SECTIONS = ("world", "rush")            # replaced by traffic / topology (docs/analysis/tools/convert_old_configs.py)
 SWEEP_KEYS = ("policy", "controller", "target", "spinup_s")
 # Lifecycle presets: values applied unless the config sets them. "standards": what a deployment can do without a
 # vendor migration hook -- no fill-assist; a retiring UPF drains 60 min by attrition, then its remaining sessions
@@ -26,15 +32,43 @@ PRESETS = {"default": {}, "standards": {"fill_assist": False, "drain_min": 60.0,
            "standards_fill": {"fill_assist": True, "fill_release": True, "drain_min": 60.0, "evac_release": True}}
 
 
+def _packaged() -> Path:
+    return Path(str(resources.files("upfsim").joinpath("configs")))
+
+
+def _section(ref, near: Path | None) -> dict:
+    """A traffic or topology section from a file reference: relative to `near`, else to the packaged configs."""
+    for root in ([near] if near is not None else []) + [_packaged()]:
+        f = Path(root) / ref
+        if f.exists():
+            return _read(f)
+    raise FileNotFoundError(f"{ref}: not found next to the config nor in the packaged configs")
+
+
 def defaults() -> dict:
-    return yaml.safe_load(resources.files("upfsim").joinpath("defaults.yaml").read_text())
+    d = yaml.safe_load(resources.files("upfsim").joinpath("defaults.yaml").read_text())
+    for sec in SECTIONS:
+        if isinstance(d[sec], str):
+            d[sec] = _section(d[sec], None)
+    return d
+
+
+def _is_patch(v) -> bool:
+    return isinstance(v, dict) and len(v) > 0 and all(isinstance(k, int) for k in v)
 
 
 def _merge(a: dict, b: dict) -> dict:
-    """Deep merge: b wins; dicts merge recursively; lists and scalars are replaced."""
+    """Deep merge: b wins; dicts merge recursively; lists and scalars are replaced. A list is patched, not
+    replaced, by a mapping with integer keys: {0: {slots: 8}} changes entry 0."""
     out = copy.deepcopy(a)
     for k, v in b.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
+        if isinstance(out.get(k), list) and _is_patch(v):
+            lst = out[k]
+            for i, pv in v.items():
+                if not 0 <= i < len(lst):
+                    raise KeyError(f"{k}: no entry {i} (there are {len(lst)})")
+                lst[i] = _merge(lst[i], pv) if isinstance(lst[i], dict) and isinstance(pv, dict) else copy.deepcopy(pv)
+        elif isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _merge(out[k], v)
         else:
             out[k] = copy.deepcopy(v)
@@ -66,27 +100,50 @@ def _flat(d: dict, pre="") -> dict:
     return out
 
 
+def _key(p):
+    return int(p) if p.isdigit() else p
+
+
 def get(cfg: dict, path: str):
     for p in path.split("."):
-        cfg = cfg[p]
+        cfg = cfg[_key(p)]
     return cfg
 
 
 def set_path(cfg: dict, path: str, value):
-    parts = path.split(".")
+    """Set a dotted path; a number addresses a list entry (or, in a partial config, an entry patch)."""
+    parts = [_key(p) for p in path.split(".")]
     for p in parts[:-1]:
-        cfg = cfg.setdefault(p, {})
+        if isinstance(cfg, list):
+            cfg = cfg[p]
+        else:
+            if not isinstance(cfg.get(p), (dict, list)):
+                cfg[p] = {}
+            cfg = cfg[p]
     cfg[parts[-1]] = value
+
+
+def _is_old(key: str) -> bool:
+    return key.split(".")[0] in OLD_SECTIONS
+
+
+def _resolvable(cfg: dict, path: str) -> bool:
+    try:
+        get(cfg, path); return True
+    except (KeyError, IndexError, TypeError):
+        return False
 
 
 def validate(user: dict, dflt: dict, where="config"):
     for k, v in user.items():
         if k == "sweep":
             for sk in v:
-                if sk not in SWEEP_KEYS and sk not in _flat(dflt):
+                if sk not in SWEEP_KEYS and sk not in _flat(dflt) and not _resolvable(dflt, sk):
                     raise KeyError(f"{where}: unknown sweep key {sk!r}")
                 if not isinstance(v[sk], list):
                     raise TypeError(f"{where}: sweep.{sk} must be a list")
+            continue
+        if k in SECTIONS and where.count(".") <= 1:       # checked by upfsim.traffic / upfsim.topology
             continue
         if k not in dflt:
             raise KeyError(f"{where}: unknown key {k!r}")
@@ -101,12 +158,27 @@ def load(path=None, overrides=None, data=None) -> dict:
     Adds `_explicit`: the dotted keys the user set (so presets know which values to keep), and `_source`."""
     dflt = defaults()
     user = _read(Path(path)) if path is not None else copy.deepcopy(data or {})
+    near = Path(path).resolve().parent if path is not None else None
+    replaced = {}
+    for sec in SECTIONS:                           # a file reference replaces the default section
+        ref = (overrides or {}).get(sec, user.get(sec))
+        if isinstance(ref, str):
+            user[sec] = replaced[sec] = _section(ref, near)
     for k, v in (overrides or {}).items():
-        set_path(user, k, v)
+        if k not in SECTIONS or not isinstance(v, str):
+            set_path(user, k, v)
+    old = [k for k in list(user) + [f"sweep.{k}" for k in user.get("sweep", {})] if _is_old(k.removeprefix("sweep."))]
+    if old:
+        raise KeyError(f"{path or 'config'}: {old}: the `world` and `rush` sections were replaced by `traffic` and "
+                       "`topology` (configs/traffic, configs/topology); docs/analysis/tools/convert_old_configs.py "
+                       "converts old configs")
     validate(user, dflt, str(path or "config"))
     sweep = user.pop("sweep", {})
-    cfg = _merge(dflt, user)
+    cfg = _merge({k: v for k, v in dflt.items() if k not in replaced}, user)
     cfg["sweep"] = {**dflt["sweep"], **sweep}
+    for sk in sweep:
+        if sk not in SWEEP_KEYS and not _resolvable(cfg, sk):
+            raise KeyError(f"{path or 'config'}: unknown sweep key {sk!r}")
     explicit = set(_flat(user))
     preset = PRESETS.get(cfg["lifecycle"]["preset"])
     if preset is None:

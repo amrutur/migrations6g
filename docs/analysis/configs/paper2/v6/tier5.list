@@ -1,0 +1,9 @@
+# tier5: one config per PBS array element
+docs/analysis/configs/paper2/v6/tier5/count_oracle_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/lifecycle_oracle_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/standards_fill_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/standards_fill_ratchet_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/hyst_cooldown_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/hyst_band_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/fill_2x2_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier5/short_delay_v6s10.yaml

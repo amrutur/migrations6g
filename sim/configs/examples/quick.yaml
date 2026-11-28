@@ -6,8 +6,8 @@ sweep:
   policy: [jsq, jsq-rate300, twotier]
   controller: [reactive]
   target: [48]
-time:
-  warmup_h: 6
-  measure_h: 12
-rush:
-  window_h: [14.0, 16.0]
+time: {warmup_h: 6, measure_h: 12}
+traffic:
+  events:
+    0:
+      window_h: [14.0, 16.0]

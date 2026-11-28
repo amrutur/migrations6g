@@ -1,6 +1,6 @@
-"""Run experiments from resolved configs: one job = one simulate4 run; rows are written as JSON, one file per config.
+"""Run experiments from resolved configs: one job = one simulate run; rows are written as JSON, one file per config.
 
-Each row holds the KPIs, the job's sweep values, the legacy keys the analysis reads (policy_key, ctrl_key,
+Each row holds the KPIs, the job's sweep values, the row keys the analysis reads (policy_key, ctrl_key,
 target, spinup, seed, ...), and provenance: config name and digest, upfsim version and git revision.
 """
 from __future__ import annotations
@@ -18,11 +18,12 @@ import numpy as np
 
 from . import __version__
 from . import config as C
-from .engine import Life, simulate4
+from .engine import Life, simulate
 from .placement import Placement, Planner
 from .smf import SMFConfig
 from .registry import make_controller, make_joint, make_model, make_policy
-from .world import build4
+from .scripted import Plan, Scripted, ScriptedPlacement
+from .world import scenario_from_config
 
 SLOW_KEYS = ("mpc-dist", "joint-mpc", "twotier")          # scheduling heuristic: start the slowest jobs first
 
@@ -40,18 +41,40 @@ def git_revision() -> str:
 
 
 def make_world(cfg):
-    wd, tm, ru, uo = cfg["world"], cfg["time"], cfg["rush"], cfg["upfoi"]
-    noise = dict(wd["noise"]) if wd["noise"] else None
-    rho = noise.pop("rho_loc", 0.9) if noise else 0.9
-    return build4(util=wd["util"], upf_per_site=wd["slots_per_site"], cap_basis=wd["cap_basis"], beta=wd["beta"],
-                  peak_trough=wd["peak_trough"], dwell=tuple(wd["dwell"]), sigma_h=wd["sigma_h"], noise=noise,
-                  rho_loc=rho, site_types=tuple(wd["site_types"]), surge=tuple(ru["site_factor"]),
-                  classes=wd["classes"], site_weights=wd["site_weights"], heaviness_probs=wd["heaviness_probs"],
-                  upfoi_w=(uo["w_s"], uo["w_t"]), heaviness_redraw_h=wd["heaviness_redraw_h"],
-                  cpu_spread=float(wd["cpu_spread"]),
-                  surge_h=tuple(ru["window_h"]), surge_ramp_s=60.0 * ru["ramp_min"],
-                  duration_h=tm["warmup_h"] + tm["measure_h"], warmup_h=tm["warmup_h"], dt=tm["dt_s"],
-                  sess_per_upf=wd["sess_per_upf"], site_slots=wd["site_slots"], cap_factor=wd["cap_factor"])
+    """The Scenario (traffic + topology) of a resolved config."""
+    return scenario_from_config(cfg)
+
+
+def pool_slots(cfg):
+    """The largest number of UPF slots at a site (what the count controllers are sized for)."""
+    from .topology import resolve
+    return max(st["slots"] for st in resolve(cfg["topology"])["sites"])
+
+
+def _plan(cfg):
+    """The plan file of controllers.scripted_plan (relative to the config, else to the working directory), or None."""
+    path = cfg["controllers"].get("scripted_plan")
+    if not path:
+        return None
+    src = cfg.get("_source")
+    if src and not Path(path).is_absolute() and (Path(src).parent / path).exists():
+        path = str(Path(src).parent / path)
+    return Plan.load(path)
+
+
+def make_source(cfg, seed):
+    """A TraceSource if the traffic section names a trace file (relative to the config, else to the working
+    directory), else None (the run draws its own traffic from the seed)."""
+    path = cfg["traffic"].get("trace")
+    if not path:
+        return None
+    from .traffic_source import TraceSource, meta_of
+    src = cfg.get("_source")
+    if src and not Path(path).is_absolute() and (Path(src).parent / path).exists():
+        path = str(Path(src).parent / path)
+    t = cfg["time"]
+    steps = int(round((t["warmup_h"] + t["measure_h"]) * 3600.0 / t["dt_s"]))
+    return TraceSource(path, steps=steps, meta_check=meta_of(cfg))
 
 
 def make_life(cfg):
@@ -60,20 +83,28 @@ def make_life(cfg):
     return dataclasses.replace(Life(), mu=float(lc["mu"]), T_d=60.0 * float(lc["drain_min"]),
                                fill_assist=bool(lc["fill_assist"]), evac_release=bool(lc["evac_release"]),
                                fill_release=bool(lc.get("fill_release", False)),
+                               start=lc.get("start", "policy"), start_level=float(lc.get("start_level", 48.0)),
                                evac_scope=lc["evac_scope"], fill_tol=float(lc["fill_tol"]), fill_rule=lc["fill_rule"], fill_pick=lc.get("fill_pick", "random"),
                                target=float(lc["headroom_target"]), release_s=float(lc["release_s"]),
                                mu_global=None if lc["mu_global"] is None else float(lc["mu_global"]),
                                mu_recv=None if lc["mu_recv"] is None else float(lc["mu_recv"]))
 
 
-def legacy_keys(cfg):
-    """Row keys the v4 analysis code reads (studies/regime_compare_v3.py, upfsim.analysis)."""
-    job, wd, tm, ru, lc, inf = cfg["job"], cfg["world"], cfg["time"], cfg["rush"], cfg["lifecycle"], cfg["information"]
+def row_keys(cfg):
+    """Row keys the analysis code reads (upfsim.analysis)."""
+    from .topology import resolve
+    job, tm, lc, inf = cfg["job"], cfg["time"], cfg["lifecycle"], cfg["information"]
+    tr, tp = cfg["traffic"], resolve(cfg["topology"])
+    ev = (tr.get("events") or [None])[0]
+    slots = [st["slots"] for st in tp["sites"]]; pool = pool_slots(cfg)
+    lt = tr["lifetime"]
     return dict(policy_key=job["policy"], ctrl_key=job["controller"], target=float(job["target"]),
                 spinup=float(job["spinup_s"]), seed=job["seed"], model=cfg["controllers"]["model"],
-                warmup_h=tm["warmup_h"], duration_h=tm["warmup_h"] + tm["measure_h"], rush_h=ru["window_h"],
-                rush_ramp_min=ru["ramp_min"], smf=inf["smf"], tau=inf["report_period_s"], site_slots=wd["site_slots"],
-                cap_factor=wd["cap_factor"], dwell=wd["dwell"], qos_thr=cfg["measure"]["qos_threshold"],
+                warmup_h=tm["warmup_h"], duration_h=tm["warmup_h"] + tm["measure_h"],
+                rush_h=ev["window_h"] if ev else None, rush_ramp_min=ev.get("ramp_min", 0.0) if ev else None,
+                smf=inf["smf"], tau=inf["report_period_s"],
+                site_slots=None if all(x == pool for x in slots) else slots, cap_factor=tp["capacity"]["factor"],
+                dwell=[lt["short_share"], lt["short_mean_s"], lt["long_mean_s"]], qos_thr=cfg["measure"]["qos_threshold"],
                 life=lc["preset"], obs_mode=inf["mode"], d_u=inf["usage_report_delay_s"], obs_err=inf["obs_err"])
 
 
@@ -85,24 +116,30 @@ def run_job(cfg, trace=None, trace_detail=None) -> dict:
                 job=cfg["job"])
     try:
         job, inf = cfg["job"], cfg["information"]
-        slots = cfg["world"]["slots_per_site"]
+        slots = pool_slots(cfg)
         w = make_world(cfg)
         ctrl_cfg, plan_cfg = cfg["controllers"], cfg["planners"]
         md = make_model(ctrl_cfg, w)
         T, sp = float(job["target"]), float(job["spinup_s"])
+        plan = _plan(cfg)
+        if job["controller"] == "scripted" or job["policy"] == "scripted":
+            if plan is None:
+                raise ValueError("controller or policy `scripted` needs controllers.scripted_plan (a plan file)")
         if job["controller"] == "joint-mpc":                       # MPC-J counts and advises site shares; the
             ctl = make_joint(T, sp, md, slots, ctrl_cfg)           # SMF executes them on the smoothed view
             pol = Placement(SMFConfig(view="ewma", view_tau_s=float(plan_cfg["view_tau_s"])), Planner(), "joint-mpc")
         else:
-            pol = make_policy(job["policy"], plan_cfg)
-            ctl = make_controller(job["controller"], T, sp, md, slots, ctrl_cfg)
+            pol = Placement(SMFConfig(), ScriptedPlacement(plan), "scripted-sites") if job["policy"] == "scripted" \
+                else make_policy(job["policy"], plan_cfg)
+            ctl = Scripted(plan) if job["controller"] == "scripted" else make_controller(job["controller"], T, sp, md, slots, ctrl_cfg)
         life = make_life(cfg)
-        o = simulate4(w, pol, ctl, life=life, seed=job["seed"], spinup=sp, epoch=cfg["time"]["epoch_s"],
+        o = simulate(w, pol, ctl, life=life, seed=job["seed"], spinup=sp, epoch=cfg["time"]["epoch_s"],
+                      source=make_source(cfg, job["seed"]),
                       K=inf["smf"], tau=inf["report_period_s"], qos_thr=cfg["measure"]["qos_threshold"],
                       obs_mode=inf["mode"], d_u=inf["usage_report_delay_s"], obs_err=inf["obs_err"], trace=trace,
                       trace_detail=trace_detail)
         k = o.kpis(); k["imb"] = o.imb
-        k.update(legacy_keys(cfg))
+        k.update(row_keys(cfg))
         k["evac_scope"] = life.evac_scope; k["mu"] = life.mu; k["drain_min"] = life.T_d / 60.0
         k["no_fill"] = not life.fill_assist; k["evac_release"] = life.evac_release
         k.update(meta)
@@ -110,7 +147,7 @@ def run_job(cfg, trace=None, trace_detail=None) -> dict:
     except Exception as e:
         row = dict(error=repr(e), tb=traceback.format_exc(), wall=time.time() - t0, **meta)
         try:
-            row.update(legacy_keys(cfg))
+            row.update(row_keys(cfg))
         except Exception:
             pass
         return row

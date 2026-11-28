@@ -13,8 +13,8 @@ authors:
     affiliation: "Indian Institute of Science, Bangalore"
 repository-code: "https://github.com/amrutur/migrations6g"
 license: Apache-2.0
-version: "1.0.0"
-date-released: "2026-11-13"
+version: "2.0.0"
+date-released: "2026-11-28"
 keywords:
   - 5G core
   - user-plane function

@@ -1,0 +1,8 @@
+# tier3: one config per PBS array element
+docs/analysis/configs/paper2/v6/tier3/stale_md_k4_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/stale_md_k8_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/stale_rb_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/lifetimes_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/routine_scope_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/joint_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier3/joint_capped_v6s10.yaml

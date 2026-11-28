@@ -3,7 +3,6 @@
   run CONFIG.yaml [--workers N] [--seeds 1 2] [--set path=value ...] [--out PATH] [--dry-run]
   batch CONFIG.yaml ... | --list FILE  [--index N] [--workers N]   one worker pool for several configs
   show CONFIG.yaml [--set ...]                                     resolved config and job count
-  from-spec SPEC [--dir DIR]                                       convert v4 spec lines to YAML configs
 """
 from __future__ import annotations
 
@@ -13,7 +12,8 @@ import sys
 
 import yaml
 
-from . import legacy, runner
+from . import config as C
+from . import runner
 
 
 def _common(p):
@@ -43,8 +43,16 @@ def main(argv=None):
     b.add_argument("--index", type=int, help="with --list: run only the N-th config (1-based; PBS array index)")
     b.add_argument("--workers", type=int, default=8); _common(b)
     s = sub.add_parser("show", help="print the resolved config"); s.add_argument("config"); _common(s)
-    f = sub.add_parser("from-spec", help="convert v4 spec lines to YAML configs")
-    f.add_argument("spec"); f.add_argument("--dir", required=True)
+    tr = sub.add_parser("trace", help="write the traffic of a config and seed to a trace file (.npz)")
+    tr.add_argument("config"); tr.add_argument("--seed", type=int, default=1); tr.add_argument("--out", required=True)
+    tr.add_argument("--set", action="append", default=[], metavar="PATH=VALUE")
+    ir = sub.add_parser("import-sessions", help="write a traffic trace (.npz) from per-session records (CSV)")
+    ir.add_argument("config"); ir.add_argument("records"); ir.add_argument("--seed", type=int, default=1)
+    ir.add_argument("--out", required=True)
+    g = sub.add_parser("import-graphml", help="write a topology file from a GraphML network (e.g. Topology Zoo)")
+    g.add_argument("graphml"); g.add_argument("--out", required=True, help="topology YAML to write")
+    g.add_argument("--slots", type=int, default=16, help="UPF slots per site")
+    g.add_argument("--ms-per-km", type=float, default=0.005, help="link latency per km of great-circle distance")
     sub.add_parser("interfaces", help="list modelled interfaces: STANDARD vs DRAFT-STANDARD-PROPOSAL")
     a = p.parse_args(argv)
 
@@ -53,15 +61,35 @@ def main(argv=None):
         print(interfaces.markdown())
         return 0
 
-    if a.cmd == "from-spec":
-        os.makedirs(a.dir, exist_ok=True)
-        for line in legacy.spec_lines(a.spec):
-            cfg, out, _ = legacy.to_config(line)
-            dest = os.path.join(a.dir, cfg["name"] + ".yaml")
-            with open(dest, "w") as fh:
-                fh.write(f"# converted from {a.spec}: {line}\n")
-                yaml.safe_dump(cfg, fh, sort_keys=False, default_flow_style=None)
-            print(dest)
+    if a.cmd == "trace":
+        from .traffic_source import SyntheticSource, meta_of, save_trace
+        cfg, jobs, _ = runner.prepare(a.config, C.parse_set(a.set), seeds=[a.seed])
+        job = jobs[0]; t = job["time"]
+        steps = int(round((t["warmup_h"] + t["measure_h"]) * 3600.0 / t["dt_s"]))
+        w = runner.make_world(job)
+        save_trace(SyntheticSource(w.traffic, a.seed), a.out, steps, dict(meta_of(job), seed=a.seed))
+        print(f"{a.out}: {steps} steps of {w.traffic.V} bundles")
+        return 0
+
+    if a.cmd == "import-sessions":
+        from .traffic_source import from_session_records, meta_of, save_trace
+        cfg, jobs, _ = runner.prepare(a.config, seeds=[a.seed])
+        job = jobs[0]; t = job["time"]
+        steps = int(round((t["warmup_h"] + t["measure_h"]) * 3600.0 / t["dt_s"]))
+        w = runner.make_world(job)
+        save_trace(from_session_records(a.records, w.traffic, a.seed, steps), a.out, steps,
+                   dict(meta_of(job), seed=a.seed, records=os.path.basename(a.records)))
+        print(f"{a.out}: {steps} steps from {a.records}")
+        return 0
+
+    if a.cmd == "import-graphml":
+        from . import topology
+        t = topology.from_graphml(a.graphml, slots=a.slots, ms_per_km=a.ms_per_km)
+        with open(a.out, "w") as fh:
+            fh.write(f"# imported from {os.path.basename(a.graphml)} by `upfsim import-graphml`: one site per node, serving "
+                     "locality l<i>;\n# link latency from its latency_ms attribute, else great-circle distance.\n")
+            yaml.safe_dump(t, fh, sort_keys=False, default_flow_style=None, width=120)
+        print(f"{a.out}: {len(t['sites'])} sites, {len(t['links'])} links")
         return 0
 
     ov = runner.C.parse_set(a.set)

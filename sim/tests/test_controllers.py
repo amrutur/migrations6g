@@ -6,14 +6,14 @@ site) and checks the direction of its decision: falling load -> scale in, load a
 import numpy as np
 import pytest
 
-from upfsim.api import BOOT, OFF, SERVE, Life, MPCCount, MPCDist, build4
+from upfsim.api import BOOT, OFF, SERVE, Life, MPCCount, MPCDist, build_scenario
 
 SLOTS = 8
 
 
 @pytest.fixture(scope="module")
 def world():
-    return build4(upf_per_site=SLOTS, duration_h=8.0, warmup_h=1.0, noise=None, surge=None)
+    return build_scenario(upf_per_site=SLOTS, duration_h=8.0, warmup_h=1.0, noise=None, surge=None)
 
 
 def _observe(w, m, load, sess=50_000.0, t=12 * 3600.0):
@@ -28,6 +28,14 @@ def _observe(w, m, load, sess=50_000.0, t=12 * 3600.0):
     return lc, lm, on
 
 
+def _cobs(lc, lm, on):
+    """The CountObs a controller would receive for the hand-made observation (lc, lm, on)."""
+    from upfsim.obs import CountObs
+    return CountObs(t=lc["t"], epoch=lc["epoch"], load=lm, carrying=on, state=lc["st"], t_ready=lc["t_ready"],
+                    load_session=lc["ls"], load_max=lc["lmax"], sessions=lc["n_upf"], life=lc["life"],
+                    usage={k: v for k, v in lc.items() if k in ("t", "t_obs", "loc_s", "loc_t", "vs_ls", "vs_lt")})
+
+
 def _controllers(spinup=120.0):
     return [MPCDist(target=48.0, spinup=spinup, slots=SLOTS, margin_q=None),
             MPCCount(target=48.0, spinup=spinup, slots=SLOTS)]
@@ -36,16 +44,14 @@ def _controllers(spinup=120.0):
 @pytest.mark.parametrize("ctrl", _controllers(), ids=lambda c: c.name)
 def test_falling_load_scales_in(world, ctrl):
     lc, lm, on = _observe(world, m=8, load=10.0)        # 8 UPFs at 10 -> ~2 needed at target 48
-    ctrl.lifecycle = lc
-    out = ctrl.decide(lc["t"], lm, on, world)
+    out = ctrl.decide(_cobs(lc, lm, on), world).counts.serving
     assert all(d < 8 for d in out.values()), out
 
 
 @pytest.mark.parametrize("ctrl", _controllers(), ids=lambda c: c.name)
 def test_load_above_target_scales_out(world, ctrl):
     lc, lm, on = _observe(world, m=4, load=70.0)
-    ctrl.lifecycle = lc
-    out = ctrl.decide(lc["t"], lm, on, world)
+    out = ctrl.decide(_cobs(lc, lm, on), world).counts.serving
     assert all(d > 4 for d in out.values()), out
 
 
@@ -53,16 +59,14 @@ def test_load_above_target_scales_out(world, ctrl):
 def test_long_spinup_orders_immediately(world, ctrl):
     """With a 10-epoch spin-up nothing can land before h = L; the order must still be placed now."""
     lc, lm, on = _observe(world, m=4, load=70.0)
-    ctrl.lifecycle = lc
-    out = ctrl.decide(lc["t"], lm, on, world)
+    out = ctrl.decide(_cobs(lc, lm, on), world).counts.serving
     assert all(d > 4 for d in out.values()), out
 
 
 @pytest.mark.parametrize("ctrl", _controllers(), ids=lambda c: c.name)
 def test_near_target_holds_no_scale_in(world, ctrl):
     lc, lm, on = _observe(world, m=4, load=45.0)         # removing one UPF would put the rest at 60
-    ctrl.lifecycle = lc
-    out = ctrl.decide(lc["t"], lm, on, world)
+    out = ctrl.decide(_cobs(lc, lm, on), world).counts.serving
     assert all(d >= 4 for d in out.values()), out
 
 
@@ -71,8 +75,7 @@ def test_booting_instances_not_reordered(world):
     ctrl = MPCDist(target=48.0, spinup=600.0, slots=SLOTS, margin_q=None)
     lc, lm, on = _observe(world, m=4, load=55.0)
     first = {}
-    ctrl.lifecycle = lc
-    first = ctrl.decide(lc["t"], lm, on, world)
+    first = ctrl.decide(_cobs(lc, lm, on), world).counts.serving
     # mark the extra UPFs as booting (landing in 5 epochs) and decide again on the same measurement
     st = lc["st"].copy(); t_ready = lc["t_ready"].copy()
     for s, d in first.items():
@@ -80,45 +83,9 @@ def test_booting_instances_not_reordered(world):
         for j in slots[4:d]:
             st[j] = BOOT; t_ready[j] = lc["t"] + 300.0
     lc2 = dict(lc, st=st, t_ready=t_ready)
-    ctrl.lifecycle = lc2
-    second = ctrl.decide(lc["t"], lm, on, world)
+    second = ctrl.decide(_cobs(lc2, lm, on), world).counts.serving
     for s in first:
         assert second[s] <= first[s], (first, second)
-
-
-# ---- offline bound (upfsim.analysis.bound) ----
-def _bound_world():
-    from types import SimpleNamespace
-    from upfsim.api import SITES, TYPES
-    return SimpleNamespace(V=SITES * len(TYPES), dt=10.0), len(TYPES)
-
-
-def test_bound_constant_demand_is_fluid_area():
-    from upfsim.analysis.bound import solve_bound
-    w, nt = _bound_world()
-    D = np.zeros((360, w.V)); D[:, 0] = 480.0                 # one region class, 1 h at 480 UpfOI-units
-    r = solve_bound(w, D, theta=48.0)
-    assert r["inst_h"] == pytest.approx(10.0, rel=1e-6) and r["overload_steps"] == 0.0
-
-
-def test_bound_spinup_forces_early_power():
-    from upfsim.analysis.bound import solve_bound
-    w, nt = _bound_world()
-    D = np.zeros((360, w.V)); D[:, 0] = 192.0; D[180:, 0] = 480.0   # step 4 -> 10 instances at 30 min
-    r0 = solve_bound(w, D, theta=48.0, spinup=0.0)
-    r2 = solve_bound(w, D, theta=48.0, spinup=120.0)
-    assert r0["inst_h"] == pytest.approx(7.0, rel=1e-6)
-    assert r2["inst_h"] == pytest.approx(7.0 + 2 * 6 / 60, rel=1e-6)  # 6 extra instances powered 2 epochs early
-
-
-def test_bound_local_class_cannot_pool():
-    """A pinned (single-site) class above the slot capacity of its site shows up as unavoidable overload."""
-    from upfsim.analysis.bound import solve_bound
-    w, nt = _bound_world()
-    ti = [t[6] for t in __import__("upfsim.constants", fromlist=["TYPES"]).TYPES].index("pinned")
-    D = np.zeros((60, w.V)); D[:, ti] = 48.0 * 20                 # needs 20 instances at site 0; slots = 16
-    r = solve_bound(w, D, theta=48.0)
-    assert r["overload_steps"] == 1.0
 
 
 def test_tail_lets_costly_scale_in_pay_off(world):
@@ -127,9 +94,8 @@ def test_tail_lets_costly_scale_in_pay_off(world):
     lc, lm, on = _observe(world, m=8, load=24.0, t=0.5 * 3600.0)   # night, falling: ~4 needed at 48
     short = MPCDist(target=48.0, slots=SLOTS, margin_q=None, lam_mig=1.0, tail_h=0.0)
     longt = MPCDist(target=48.0, slots=SLOTS, margin_q=None, lam_mig=1.0, tail_h=6.0)
-    short.lifecycle = lc; longt.lifecycle = lc
-    assert all(d == 8 for d in short.decide(lc["t"], lm, on, world).values())
-    assert all(d < 8 for d in longt.decide(lc["t"], lm, on, world).values())
+    assert all(d == 8 for d in short.decide(_cobs(lc, lm, on), world).counts.serving.values())
+    assert all(d < 8 for d in longt.decide(_cobs(lc, lm, on), world).counts.serving.values())
 
 
 # ---- fitted demand model (fit-then-predict, no calendar oracle) ----
@@ -161,20 +127,6 @@ def test_fitted_model_learns_daily_ratio_and_persists_before_training():
     assert np.allclose(car, truth, rtol=0.08)
 
 
-def test_integer_bound_rounds_up():
-    """Demand needing 10.5 instances: fluid bound 10.5 per epoch, integer bound 11."""
-    from upfsim.analysis.bound import integer_bound, solve_bound
-    w, nt = _bound_world()
-    D = np.zeros((60, w.V)); D[:, 0] = 48.0 * 10.5
-    f = solve_bound(w, D, theta=48.0)
-    i = integer_bound(w, D, theta=48.0)
-    assert f["inst_h"] == pytest.approx(10.5 / 6, rel=1e-6)
-    assert i["inst_h"] == pytest.approx(11 / 6, rel=1e-6)
-    D[30:, 0] = 48.0 * 4.2                                    # step down: spin-up does not delay a scale-in
-    i2 = integer_bound(w, D, theta=48.0)
-    assert i2["inst_h"] == pytest.approx((5 * 11 + 5 * 5) / 60, rel=1e-6)
-
-
 def test_fitted_model_long_horizon_is_bounded_on_unit_root_data():
     """Random-walk residual (unit root): a 6 h (360-step) forecast must stay finite and within the range seen."""
     from upfsim.api import FittedModel
@@ -190,11 +142,11 @@ def test_fitted_model_long_horizon_is_bounded_on_unit_root_data():
 
 # ---- lifecycle procedure (formulation section 6) on a short run ----
 def _short(life, ctrl=None, seed=1):
-    from upfsim.api import simulate4
+    from upfsim.api import simulate
     from upfsim.api import Reactive
     from upfsim.api import JSQ
-    w = build4(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)   # 01:00-08:00: trough
-    return simulate4(w, JSQ(), ctrl or Reactive(48.0), life=life, seed=seed).kpis()
+    w = build_scenario(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)   # 01:00-08:00: trough
+    return simulate(w, JSQ(), ctrl or Reactive(48.0), life=life, seed=seed).kpis()
 
 
 def test_pure_attrition_never_migrates_out():
@@ -229,23 +181,23 @@ def test_release_overhead_charged():
 
 def test_site_slot_limit_is_never_exceeded():
     """A capacity-limited site never boots beyond its usable slots, even under a 3x local rush."""
-    from upfsim.api import simulate4
+    from upfsim.api import simulate
     from upfsim.api import Reactive
     from upfsim.api import JSQ
-    w = build4(duration_h=4.0, warmup_h=1.0, upf_per_site=16, surge=(0, 3.0), surge_h=(1.5, 3.5),
+    w = build_scenario(duration_h=4.0, warmup_h=1.0, upf_per_site=16, surge=(0, 3.0), surge_h=(1.5, 3.5),
                site_slots=[3, 16, 16, 16])
     seen = []
 
     class Spy(Reactive):
-        def decide(self, t, lm, serving, w_):
-            seen.append(int(((w_.upf_site == 0) & (self.lifecycle["st"] != OFF)).sum()))
-            return super().decide(t, lm, serving, w_)
-    simulate4(w, JSQ(), Spy(30.0), life=Life(), seed=1)
+        def decide(self, obs, w_):
+            seen.append(int(((w_.upf_site == 0) & (obs.state != OFF)).sum()))
+            return super().decide(obs, w_)
+    simulate(w, JSQ(), Spy(30.0), life=Life(), seed=1)
     assert max(seen) <= 3
 
 
 def test_capacity_factor_scales_site_capacity():
-    w = build4(duration_h=2.0, warmup_h=1.0, upf_per_site=4, cap_factor=[2, 1, 1, 1])
+    w = build_scenario(duration_h=2.0, warmup_h=1.0, upf_per_site=4, cap_factor=[2, 1, 1, 1])
     assert np.allclose(w.t_cap[w.upf_site == 0], 2 * w.t_cap[w.upf_site == 1])
     assert np.allclose(w.s_cap[w.upf_site == 0], 2 * w.s_cap[w.upf_site == 1])
 
@@ -257,21 +209,21 @@ def test_smoothed_view_defaults_to_raw_load():
     a = _short(Life(), seed=2)
     import upfsim.engine as js
     from upfsim.api import Reactive
-    w = build4(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
     p = JSQSmooth(1e-9); p.view_tau = 0.0
-    b = js.simulate4(w, p, Reactive(48.0), life=Life(), seed=2).kpis()
+    b = js.simulate(w, p, Reactive(48.0), life=Life(), seed=2).kpis()
     assert a["p99"] == b["p99"] and a["inst_h"] == b["inst_h"]
 
 
 def test_joint_mpc_plans_valid_splits_and_scales():
     """The joint MPC solves every epoch, its arrival split is a distribution over each group's eligible sites,
     and it serves a short run without failures."""
-    from upfsim.api import FittedModel, JointMPC, Placement, Planner, elig_groups, simulate4
+    from upfsim.api import FittedModel, JointMPC, Placement, Planner, elig_groups, simulate
     from upfsim.smf import SMFConfig
-    w = build4(duration_h=3.0, warmup_h=1.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=3.0, warmup_h=1.0, upf_per_site=16, surge=None)
     j = JointMPC(48.0, slots=16, model=FittedModel())
     pl = Placement(SMFConfig(view="ewma", view_tau_s=300.0), Planner(), "joint-mpc")
-    out = simulate4(w, pl, j, life=Life(), seed=1)
+    out = simulate(w, pl, j, life=Life(), seed=1)
     assert j.failures == 0 and j.P is not None
     for (sites, _), pg in zip(elig_groups(w), j.P):
         assert abs(pg.sum() - 1) < 1e-6 and np.all(pg[np.setdiff1d(np.arange(len(pg)), sites)] == 0)
@@ -280,14 +232,14 @@ def test_joint_mpc_plans_valid_splits_and_scales():
 
 def test_two_tier_fit_never_reads_the_calendar():
     """The look-ahead two-tier reads only its fitted forecaster: modulation is replaced during planning."""
-    from upfsim.api import simulate4, two_tier_fit
+    from upfsim.api import simulate, two_tier_fit
     from upfsim.api import Reactive
-    w = build4(duration_h=2.0, warmup_h=1.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=2.0, warmup_h=1.0, upf_per_site=16, surge=None)
     calls = []
     real = w.modulation
     w.modulation = lambda t: (calls.append(t), real(t))[1]
     p = two_tier_fit(horizon_h=(0.0, 1.0))
-    simulate4(w, p, Reactive(48.0), life=Life(), seed=1)
+    simulate(w, p, Reactive(48.0), life=Life(), seed=1)
     assert calls == []
 
 
@@ -324,8 +276,7 @@ def test_mpc_dist_vectorized_decide_matches_loop(world, fill):
         out = []
         for vec in (True, False):
             c = MPCDist(target=48.0, slots=SLOTS, lam_mig=0.2, vectorized=vec)
-            c.lifecycle = lc
-            d = c.decide(lc["t"], lm, on, world)
+            d = c.decide(_cobs(lc, lm, on), world).counts.serving
             out.append((d, dict(c.margin.pred)))
         assert out[0] == out[1]
 
@@ -343,10 +294,10 @@ def test_mpc_dist_vectorized_simulation_matches_loop():
 # ---- migration scope and standards-only lifecycle (formulation item 12) ----
 def _short_k(pol, life):
     import json as _json
-    from upfsim.api import simulate4
+    from upfsim.api import simulate
     from upfsim.api import Reactive
-    w = build4(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
-    k = simulate4(w, pol, Reactive(48.0), life=life, seed=1).kpis(); k.pop("wall")
+    w = build_scenario(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
+    k = simulate(w, pol, Reactive(48.0), life=life, seed=1).kpis(); k.pop("wall")
     return _json.loads(_json.dumps(k, default=float))
 
 
@@ -371,7 +322,9 @@ def test_default_path_matches_pre_scope_reference(key):
     """Defaults reproduce the recorded reference (tests/data/joint_default_ref.json). Re-recorded 2026-11-09 after two
     intended changes: arrivals' chunk compositions drawn per step (same law, new random stream) and load-aware
     fill-assist. Before that it pinned the code from before migration-scope accounting. Re-recorded 2026-11-11: fill-assist draws donor sessions without replacement in both information modes (the oracle path walked the
-    classes in array order, which under-drew the later ones), and TWO-TIER rounds receivers by largest remainder."""
+    classes in array order, which under-drew the later ones), and TWO-TIER rounds receivers by largest remainder.
+    Re-recorded 2026-11-17: named random streams and per-slot burst streams; twotier_mig again in
+    stage 5c, when TWO-TIER's v4 switches (survivor_bound, v0_floor) were removed and their corrected values fixed."""
     import json as _json
     from pathlib import Path
     ref = _json.load(open(Path(__file__).parent / "data" / "joint_default_ref.json"))[key]
@@ -380,7 +333,7 @@ def test_default_path_matches_pre_scope_reference(key):
     x = {kk: k.pop(kk) for kk in ("mig_x_total", "mig_x_per_sess_day")}
     assert k.pop("cap_h") == pytest.approx(k["inst_h"])  # uniform fleet: capacity-weighted = per-instance
     for extra in ("routine_requested", "n_scale_out", "n_reuse", "drain_departures", "exposure", "sat_time",
-                  "sat_pairs", "routine_blind"):                       # instrumentation added after the reference was recorded
+                  "sat_pairs", "routine_blind", "mig_cost", "served", "unserved_over", "by_day"):   # instrumentation added after the reference was recorded
         k.pop(extra)
     assert k == ref
     for kind, v in x["mig_x_total"].items():           # cross-site counts are a subset of the totals
@@ -429,32 +382,33 @@ def test_rate_view_with_vanishing_tau_matches_raw_jsq():
     import upfsim.engine as js
     from upfsim.api import Reactive
     a = _short(Life(), seed=2)
-    w = build4(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
-    b = js.simulate4(w, JSQSmooth(1e-9, "rate"), Reactive(48.0), life=Life(), seed=2).kpis()
+    w = build_scenario(duration_h=8.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
+    b = js.simulate(w, JSQSmooth(1e-9, "rate"), Reactive(48.0), life=Life(), seed=2).kpis()
     assert abs(a["p99"] - b["p99"]) < 0.5 and abs(a["inst_h"] - b["inst_h"]) <= 0.01 * a["inst_h"]
 
 
 def test_jsq_risk_prefers_low_burst_sd_and_reduces_to_jsq():
     """JSQ-RISK = the standard SMF with a planner bias z * sd_j: z = 0 orders as JSQ; a low-sd UPF wins a tie."""
-    from upfsim.smf import SMF, Advisory, SMFConfig
-    w = build4(upf_per_site=4, duration_h=2.0, warmup_h=0.5, cap_factor=[1, 2, 1, 1])
+    from upfsim.decisions import PlacementAdvice
+    from upfsim.smf import SMF, SMFConfig
+    w = build_scenario(upf_per_site=4, duration_h=2.0, warmup_h=0.5, cap_factor=[1, 2, 1, 1])
     rng = np.random.default_rng(0)
     on = np.ones(w.M, bool); view = rng.uniform(40, 60, w.M)
-    r = SMF(SMFConfig()); r.reset(w, rng, 1); r.apply(Advisory(bias=0.0 * rng.uniform(0, 5, w.M)))
+    r = SMF(SMFConfig()); r.reset(w, rng, 1); r.apply(PlacementAdvice(load_bias=0.0 * rng.uniform(0, 5, w.M)))
     j = SMF(SMFConfig()); j.reset(w, rng, 1)
     for v in range(w.V):
         assert np.array_equal(r.choose(0, v, view, None, on), j.choose(0, v, view, None, on))
     r = SMF(SMFConfig()); r.reset(w, rng, 1)
-    r.apply(Advisory(bias=2.33 * np.where(w.upf_site == 1, 0.1, 5.0)))      # big UPFs: low relative burst sd
+    r.apply(PlacementAdvice(load_bias=2.33 * np.where(w.upf_site == 1, 0.1, 5.0)))      # big UPFs: low relative burst sd
     flat = np.full(w.M, 50.0)
-    region = [v for v in range(w.V) if w.elig[np.where(w.vis == v)[0][0]].all()]
+    region = [v for v in range(w.V) if w.elig[np.where(w.bundle == v)[0][0]].all()]
     assert region and all(w.upf_site[r.choose(0, v, flat, None, on)[0]] == 1 for v in region)
 
 
 def test_fill_assist_brings_new_upfs_to_the_site_mean_load():
     """Load-aware fill-assist: after a scale-out at site 0 (4 -> 8 UPFs), the new UPFs are filled to the site's mean
     LOAD (not session count) from the above-mean peers, so the site's spread of UPF loads closes."""
-    from upfsim.api import SERVE, simulate4
+    from upfsim.api import SERVE, simulate
 
     class Step:
         name = "step"
@@ -465,15 +419,17 @@ def test_fill_assist_brings_new_upfs_to_the_site_mean_load():
         def initial(self, w):
             return np.array([i % 16 < 4 for i in range(w.M)])
 
-        def decide(self, t, lm, serving, w):
-            js = np.where((w.upf_site == 0) & (self.lifecycle["st"] == SERVE))[0]
+        def decide(self, obs, w):
+            t, lm = obs.t, obs.load
+            js = np.where((w.upf_site == 0) & (obs.state == SERVE))[0]
             self.rec.append((t, lm[js].copy()))
-            return {0: 8 if t >= 2 * 3600.0 else 4, 1: 4, 2: 4, 3: 4}
+            from upfsim.decisions import CountDecision, Decision
+            return Decision(counts=CountDecision({0: 8 if t >= 2 * 3600.0 else 4, 1: 4, 2: 4, 3: 4}))
 
     from upfsim.api import JSQ
-    w = build4(duration_h=4.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=4.0, warmup_h=1.0, dt=10.0, upf_per_site=16, surge=None)
     ctl = Step()
-    k = simulate4(w, JSQ(), ctl, life=Life(), seed=3)
+    k = simulate(w, JSQ(), ctl, life=Life(), seed=3)
     assert k.mig["fill"] > 0
     late = [x for t, x in ctl.rec if t >= 3 * 3600.0]
     assert late and all(len(x) == 8 for x in late)

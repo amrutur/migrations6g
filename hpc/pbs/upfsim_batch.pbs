@@ -2,7 +2,7 @@
 # upfsim sweep: one PBS array element = one YAML config (the N-th non-comment line of LIST), run on one node by
 # `python -m upfsim batch` with WORKERS single-threaded worker processes. See sim/docs/Usage_Manual.md.
 # Submit from the repo root, e.g.
-#   qsub -v LIST=sim/configs/paper2/v6/tier1.list -J 1-6 hpc/pbs/upfsim_batch.pbs
+#   qsub -v LIST=docs/analysis/configs/paper2/v6/tier1.list -J 1-6 hpc/pbs/upfsim_batch.pbs
 #PBS -N upfsim
 #PBS -q workq
 #PBS -l select=1:ncpus=128
@@ -14,7 +14,7 @@
 cd "$PBS_O_WORKDIR"
 set -euo pipefail
 
-: "${LIST:?pass the config list with qsub -v LIST=sim/configs/.../tierN.list}"
+: "${LIST:?pass the config list with qsub -v LIST=<list file>}"
 IDX="${PBS_ARRAY_INDEX:-1}"
 WORKERS="${WORKERS:-60}"          # ~0.75 GB per worker (measured); 64 physical cores on a Xeon Max 9462 node
 

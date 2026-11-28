@@ -1,4 +1,4 @@
-"""Paired equal-cost analysis of the regime runs (docs/joint_formulation.md section 11.1).
+"""Paired equal-cost analysis of the regime runs.
 
 For each comparison, per seed: interpolate each policy's metrics (p99, peak, critical-QoS violation, migrations per
 session-day) linearly in instance-hours at x* = the reference's mean instance-hours at T = 48; skip a seed if x* is

@@ -7,10 +7,10 @@ simulator takes from existing specifications and which ones it assumes and propo
                               standard leaves the algorithm or rate to the implementation, `note` says so.
     STANDARD-PARTIAL          some of it is normative, some is missing; `gap` says which part is missing.
     DRAFT-STANDARD-PROPOSAL   not specified anywhere we could verify; the simulator assumes it, and the post-paper
-                              phase drafts it (docs/Phase_3_Standardization_Plan.md, items I1-I4).
+                              phase drafts it.
 
 The code carries a marker comment "[IF:<id>]" at each place an interface is exercised; tests/test_interfaces.py
-checks that markers and registry agree. Clause numbers come from docs/paper2/standards_audit.md (documents opened
+checks that markers and registry agree. Clause numbers come from docs/standards_capability.md (documents opened
 2026-11-11: TS 23.501 V19.9.0 / V20.3.0, TS 23.502 V19.9.0, TS 29.244 V19.6.0, TS 29.510 V19.8.0, TS 23.288
 V19.8.0, TS 23.527 V19.5.0, NFV-SOL 002 / 003 V5.4.1). An entry marked "to verify" cites no clause yet.
 
@@ -47,7 +47,7 @@ REGISTRY = {i.id: i for i in [
                    "algorithm is deployment-specific (§6.3.3.1)"),
     Interface("S2", "Selection weights and priorities from an outside planner", STANDARD, "NRF profile / OAM -> SMF",
               ("TS 29.510 NFProfile capacity, priority, load", "TS 23.501 §6.3.3.3"),
-              "smf.SMF.apply (Advisory.shares, site_shares, bias)", ("policy keys (advisory planners)",),
+              "smf.SMF.apply (PlacementAdvice.site_weights, upf_weights, load_bias)", ("policy keys (advisory planners)",),
               note="the lever is standard; updating it every epoch (minutes) is beyond its usual use, and the SMF's "
                    "rule for tracking weights per arrival (deficit) is our assumption",
               proposal="I4"),
@@ -98,7 +98,7 @@ REGISTRY = {i.id: i for i in [
     Interface("I1", "Relocation request: move N sessions (or an amount of load) off a UPF", PROPOSAL,
               "consumer (management plane, NWDAF, planner) -> SMF (new Nsmf operation)",
               ("near misses: TS 23.501 §5.6.7 (AF influence), TS 23.502 §4.26.5.3, TS 29.510 shutdownTime",),
-              "Advisory.migrate -> engine.reconcile (routine migrations: +GM, TWO-TIER+M)",
+              "PlacementAdvice.moves -> migration.MigrationExecutor (reconcile: pinned moves; execute_moves: bundle-level)",
               ("policy@rho (budget)", "lifecycle.mu", "lifecycle.mu_global", "lifecycle.mu_recv",
                "planners.*.cross_budget"),
               gap="Nsmf services (TS 23.502 §5.2.8.1) have no operation to relocate sessions on request",

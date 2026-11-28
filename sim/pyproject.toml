@@ -23,7 +23,7 @@ where = ["src"]
 include = ["upfsim*"]
 
 [tool.setuptools.package-data]
-upfsim = ["defaults.yaml"]
+upfsim = ["defaults.yaml", "configs/defaults.yaml", "configs/traffic/*.yaml", "configs/topology/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

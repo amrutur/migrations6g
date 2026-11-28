@@ -1,0 +1,30 @@
+# A small national hierarchy: three circles (metro: three zones, A: two, C: one). Each zone has a far-edge site
+# with few slots, each circle a regional site, and one national site serves every circle. Sites are linked as a
+# tree: far edge - regional (4 ms) - national (12 ms). With traffic/hier_small.yaml: XR (2 ms) and enterprise
+# (pinned) stay at the zone's far edge; voice (8 ms) reaches the regional site; the other classes (20 ms) reach
+# every site of their circle and the national site (17 ms), not another circle (29 ms).
+# Slot counts and latencies are [ASSUMED]; UPFs are the size of four_sites.yaml's (16 carry the mean load at 55%).
+sites:
+  - {name: e_m0, slots: 6, serves: [m0]}
+  - {name: e_m1, slots: 5, serves: [m1]}
+  - {name: e_m2, slots: 4, serves: [m2]}
+  - {name: e_a0, slots: 3, serves: [a0]}
+  - {name: e_a1, slots: 3, serves: [a1]}
+  - {name: e_c0, slots: 2, serves: [c0]}
+  - {name: r_m, slots: 8, serves: []}
+  - {name: r_a, slots: 5, serves: []}
+  - {name: r_c, slots: 2, serves: []}
+  - {name: nat, slots: 12, serves: []}
+links:
+  - [e_m0, r_m, {latency_ms: 4.0}]
+  - [e_m1, r_m, {latency_ms: 4.0}]
+  - [e_m2, r_m, {latency_ms: 4.0}]
+  - [e_a0, r_a, {latency_ms: 4.0}]
+  - [e_a1, r_a, {latency_ms: 4.0}]
+  - [e_c0, r_c, {latency_ms: 4.0}]
+  - [r_m, nat, {latency_ms: 12.0}]
+  - [r_a, nat, {latency_ms: 12.0}]
+  - [r_c, nat, {latency_ms: 12.0}]
+access: {derive: links, attach_ms: 1.0, link_ms: 5.0, table: null}
+migration: {within_site: 0.0, cross_site: 1.0, pairs: null}
+capacity: {util: 0.55, cap_basis: 1.6, factor: null}

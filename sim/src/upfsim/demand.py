@@ -1,4 +1,4 @@
-"""Demand and session-lifetime plant -- the implementation of docs/demand_model.md.
+"""Demand and session-lifetime plant -- the implementation of docs/workload_model.md.
 
 Per session-class i (whole PDU sessions; one locality each), heaviness type h and dwell branch k:
 
@@ -118,6 +118,7 @@ class DemandSpec:
     classes: list
     loc_types: list              # per locality: "residential" | "business"
     loc_weight: np.ndarray | None = None    # per-locality demand multiplier (default 1)
+    loc_shift_h: tuple | None = None        # per-locality shift of the daily template (h, later = positive)
     beta: float = 0.1            # share of the daily log-swing carried by the session count
     peak_trough: float = 6.0     # R
     dwell: DwellLaw = field(default_factory=DwellLaw)
@@ -138,8 +139,13 @@ class DemandPlant:
     """Aggregate plant over (class, heaviness type, dwell branch). Placement simulators may hold their own
     per-UPF copies of the counts and use `survive_prob`, `arrival_draw` and `unit_rate` directly."""
 
-    def __init__(self, spec: DemandSpec, seed: int = 0):
+    def __init__(self, spec: DemandSpec, seed: int = 0, rngs: dict | None = None):
+        """rngs: separate generators {"initial", "arrivals", "activity"} (upfsim.streams); default: one generator
+        from `seed` for all three (and for step())."""
         self.sp = spec; self.rng = np.random.default_rng(seed)
+        rngs = rngs or {}
+        self.rng_init = rngs.get("initial", self.rng); self.rng_arr = rngs.get("arrivals", self.rng)
+        self.rng_act = rngs.get("activity", self.rng)
         self.nC = len(spec.classes); self.nL = len(spec.loc_types)
         self.loc = np.array([c.locality for c in spec.classes])
         self.s_bar = np.array([c.s_bar for c in spec.classes], float)
@@ -160,7 +166,10 @@ class DemandPlant:
         A = np.log(sp.peak_trough)
         D = np.empty((self.nL, n))
         for l, typ in enumerate(sp.loc_types):
-            day = np.exp(A * daily_template(typ, per_day))
+            g_day = daily_template(typ, per_day)
+            if sp.loc_shift_h is not None and sp.loc_shift_h[l]:
+                g_day = np.roll(g_day, int(round(sp.loc_shift_h[l] * 3600.0 / g)))
+            day = np.exp(A * g_day)
             D[l] = np.tile(day / day.mean(), n // per_day + 1)[:n] * w[l]
         for rush in sp.rushes:
             locs, t0, t1, fac = rush[:4]
@@ -198,7 +207,7 @@ class DemandPlant:
     def _init_population(self):
         occ = self._at(self.occ_branch, 0.0)[self.loc]         # (C, K) realised branch occupancy at t=0
         mean = self.s_bar[:, None, None] * self.hv.p[None, :, None] * occ[:, None, :]
-        self.n = self.rng.poisson(mean).astype(np.int64)       # (C, Htypes, K)
+        self.n = self.rng_init.poisson(mean).astype(np.int64)  # (C, Htypes, K)
 
     def survive_prob(self) -> np.ndarray:
         return self.dw.survive(self.sp.dt)
@@ -208,7 +217,7 @@ class DemandPlant:
         lam = self.arrival_rate(t + 0.5 * self.sp.dt)
         mean = (lam * self.sp.dt)[:, None, None] * self.hv.p[None, :, None] \
             * (self.dw.q * self.dw.arrival_survive(self.sp.dt))[None, None, :]
-        return self.rng.poisson(mean)
+        return self.rng_arr.poisson(mean)
 
     # ---------------- throughput ----------------
     def _init_noise(self):
@@ -217,7 +226,7 @@ class DemandPlant:
             self.z = None; return
         self.tau = np.array([ns.tau_slow_s, max(ns.tau_fast_s, 1e-9)])
         self.sd = np.array([ns.sd_slow, ns.sd_fast])
-        self.z = self.rng.standard_normal((2, self.nL + 1)) * self.sd[:, None]   # col 0 common, 1.. local
+        self.z = self.rng_act.standard_normal((2, self.nL + 1)) * self.sd[:, None]   # col 0 common, 1.. local
 
     def _noise_mult(self) -> np.ndarray:
         """Per-locality step-averaged multiplier with mean 1."""
@@ -227,7 +236,7 @@ class DemandPlant:
         dt = self.sp.dt
         a = np.exp(-dt / self.tau)[:, None]
         sd_eff = (self.sd * np.sqrt(_ou_avg_factor(self.tau, dt)))[:, None]
-        self.z = a * self.z + sd_eff * np.sqrt(1 - a ** 2) * self.rng.standard_normal(self.z.shape)
+        self.z = a * self.z + sd_eff * np.sqrt(1 - a ** 2) * self.rng_act.standard_normal(self.z.shape)
         r = ns.rho_loc
         logm = (np.sqrt(r) * self.z[:, :1] + np.sqrt(1 - r) * self.z[:, 1:]).sum(0)
         return np.exp(logm - 0.5 * float((sd_eff[:, 0] ** 2).sum()))

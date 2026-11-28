@@ -1,7 +1,7 @@
-"""Advisory interface and the SMF network function that executes it.
+"""The SMF network function: it executes placement advice (upfsim.decisions.PlacementAdvice).
 
 An advisory controller (placement planner, count controller, or both) never selects UPFs itself. Each epoch it
-may emit an `Advisory`; the SMFs apply it with one standard selection rule. This mirrors the decision owners of
+may emit placement advice; the SMFs apply it with one standard selection rule. This mirrors the decision owners of
 a 3GPP network (paper2 Table I): the SMF selects the anchor UPF using weights, priorities and load (TS 23.501
 6.3.3); a planner can only influence those levers, plus request migrations (proposed interface I1).
 
@@ -22,14 +22,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 
-@dataclass
-class Advisory:
-    """What an advisory controller hands to the network. Every field is optional (None = no advice / keep)."""
-    shares: np.ndarray = None        # (V, M) target split of each visible class's new sessions over UPFs
-    site_shares: np.ndarray = None   # (V, S) target split over sites; the SMF tracks it per site, then picks the
-                                     # least loaded UPF within the site
-    bias: np.ndarray = None          # (M,) additive load-score offset (UpfOI points), e.g. a risk margin
-    migrate: np.ndarray = None       # (C, M) relocation request: change of type counts per UPF (planner's belief)
+from .decisions import PlacementAdvice  # noqa: E402  (the advice the SMFs execute)
 
 
 @dataclass
@@ -38,7 +31,10 @@ class SMFConfig:
     view: str = "raw"                # raw | ewma (whole throughput term) | rate (per-session rate x exact count)
     view_tau_s: float = 0.0          # EWMA time constant of the ewma / rate views
     v_load: float = 1.0              # weight of the load score against the deficit (inf: ignore shares)
-    score: str = "relative"          # relative (UpfOI) | absolute_headroom (capacity-aware)
+    score: str = "relative"          # relative (UpfOI) | absolute_headroom (capacity-aware) | site_slot (the site
+    #                                  with the least load per usable slot first, then its least loaded UPF)
+    away_bias: float = 0.0           # UpfOI points added to a UPF's score per ms of extra data-plane latency over
+    #                                  the session's home site (a preference for hosting near the far edge)
     tag: str = ""                    # name suffix
 
     def with_(self, **kw):
@@ -48,7 +44,7 @@ class SMFConfig:
 def eligible(w, v, on, vcnt=None):
     first = w.__dict__.get("_vis_first")                  # cached: first hidden class of each visible class
     if first is None:
-        first = w._vis_first = np.array([int(np.flatnonzero(w.vis == u)[0]) for u in range(int(w.vis.max()) + 1)])
+        first = w._vis_first = np.array([int(np.flatnonzero(w.bundle == u)[0]) for u in range(int(w.bundle.max()) + 1)])
         w._any_cap = bool(np.isfinite(w.hard_cap).any())
     js = np.flatnonzero(w.elig[first[v]] & on)
     if vcnt is not None and w._any_cap:
@@ -65,21 +61,32 @@ class SMF:
     def reset(self, w, rng, K):
         self.w, self.rng, self.K = w, rng, K
         self.shares = None; self.site_shares = None; self.bias = None
+        self.class_shares = None                              # full-information split (an oracle's replay)
         self.D = np.zeros((K, w.V, w.M)); self.Dmax = np.full(w.V, 5.0)
         self.capw = w.t_cap / w.t_cap.min()
         self.nS = int(w.upf_site.max()) + 1
+        self.dms = None
+        if self.cfg.away_bias:                                # (V, M) extra latency of each UPF over the home site
+            first = np.array([int(np.flatnonzero(w.bundle == u)[0]) for u in range(int(w.bundle.max()) + 1)])
+            loc = w.locality[first]; acc = np.asarray(w.topo.access, float)[loc]
+            home = acc[np.arange(len(loc)), np.asarray(w.topo.home)[loc]]
+            self.dms = np.where(np.isfinite(acc), acc - home[:, None], 0.0)[:, w.upf_site]
+        per = np.bincount(w.upf_site, minlength=self.nS).astype(float)       # usable slots per site
+        self.slots = per if w.site_slots is None else np.minimum(per, np.asarray(w.site_slots, float))
         self.DS = np.zeros((K, w.V, self.nS))                 # site-level deficits (site_shares advisories)
 
-    def apply(self, adv: Advisory | None, arr_hat=None):   # [IF:S2] weights from an outside planner
-        """Take an advisory at an epoch boundary; fields left None keep the previous advice."""
+    def apply(self, adv: PlacementAdvice | None, arr_hat=None):   # [IF:S2] weights from an outside planner
+        """Take placement advice at an epoch boundary; weights or bias left None keep the previous advice."""
         if adv is None:
             return
-        if adv.shares is not None or adv.site_shares is not None:
-            self.shares, self.site_shares = adv.shares, adv.site_shares
+        if adv.upf_weights is not None or adv.site_weights is not None:
+            self.shares, self.site_shares = adv.upf_weights, adv.site_weights
             if arr_hat is not None:                                   # windowed deficit clamp, from arrivals
                 self.Dmax = np.maximum(2.0, 0.5 * np.maximum(arr_hat, 0.0) / max(self.K, 1))
-        if adv.bias is not None:
-            self.bias = adv.bias
+        if adv.load_bias is not None:
+            self.bias = adv.load_bias
+        if adv.class_site_weights is not None:
+            self.class_shares = adv.class_site_weights
 
     def _share_row(self, v, on):
         if self.shares is not None:
@@ -126,6 +133,13 @@ class SMF:
             sc = -self._score(js, view) if np.isinf(c.v_load) else D[js] - c.v_load * self._score(js, view) / 100.0
             return js[np.argsort(-sc, kind="stable")]
         s = self._score(js, view)
+        if self.dms is not None:
+            s = s + c.away_bias * self.dms[v, js]
+        if c.score == "site_slot" and c.selection == "least_loaded":
+            # A site that can still scale out has room that its serving UPFs' loads do not show: rank the sites by
+            # their load per usable slot (the level they would run at with every UPF on), then the UPFs inside.
+            lvl = np.bincount(w.upf_site[on], weights=view[on], minlength=self.nS) / self.slots
+            return js[np.lexsort((s, lvl[w.upf_site[js]]))]
         if c.selection == "p2c" and len(js) > 2:
             p = w.t_cap[js] / w.t_cap[js].sum()
             g = np.log(p) - np.log(-np.log(self.rng.random(len(js))))

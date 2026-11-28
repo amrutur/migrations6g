@@ -1,15 +1,15 @@
 """Report-mode information structure: planners see only what the network reports."""
 import numpy as np
 
-from upfsim.api import Life, Reactive, build4, simulate4
+from upfsim.api import Life, Reactive, build_scenario, simulate
 from upfsim.placement import Placement, Planner
 from upfsim.smf import SMFConfig
 
 
 def _run(d_u, hours=3.0):
-    w = build4(duration_h=hours, warmup_h=1.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=hours, warmup_h=1.0, upf_per_site=16, surge=None)
     dbg = []
-    simulate4(w, Placement(SMFConfig(), Planner(), "jsq"), Reactive(48.0), life=Life(), seed=3, obs_mode="report",
+    simulate(w, Placement(SMFConfig(), Planner(), "jsq"), Reactive(48.0), life=Life(), seed=3, obs_mode="report",
               d_u=d_u, debug=dbg)
     return w, [d for d in dbg if d["t"] > 0]
 
@@ -27,7 +27,7 @@ def test_without_usage_reports_the_type_mix_is_the_prior():
     for d in dbg[-3:]:
         n = d["n_obs"]
         for v in range(w.V):
-            cs = np.where(w.vis == v)[0]; tot = n[cs].sum(0)
+            cs = np.where(w.bundle == v)[0]; tot = n[cs].sum(0)
             for j in np.where(tot >= 200)[0]:
                 assert np.allclose(n[cs, j] / tot[j], prior, atol=2.0 / tot[j])
 
@@ -38,7 +38,7 @@ def test_planner_counts_are_exact_per_visible_class_but_types_differ():
     differ = False
     for d in dbg:
         for v in range(w.V):
-            cs = np.where(w.vis == v)[0]
+            cs = np.where(w.bundle == v)[0]
             assert np.array_equal(d["n"][cs].sum(0), d["n_obs"][cs].sum(0))
         differ |= not np.array_equal(d["n"], d["n_obs"])
     assert differ
@@ -55,8 +55,8 @@ def test_delayed_reports_reveal_the_mix_of_older_sessions():
 
 
 def test_report_mode_runs_with_observation_error():
-    w = build4(duration_h=2.0, warmup_h=1.0, upf_per_site=16, surge=None)
-    k = simulate4(w, Placement(SMFConfig(), Planner(), "jsq"), Reactive(48.0), life=Life(), seed=1,
+    w = build_scenario(duration_h=2.0, warmup_h=1.0, upf_per_site=16, surge=None)
+    k = simulate(w, Placement(SMFConfig(), Planner(), "jsq"), Reactive(48.0), life=Life(), seed=1,
                   obs_mode="report", d_u=300.0, obs_err=0.02).kpis()
     assert np.isfinite(k["p99"]) and k["inst_h"] > 0
 
@@ -64,15 +64,15 @@ def test_report_mode_runs_with_observation_error():
 # ---- execution and timing at the observation boundary --------------------------------
 def _run_mig(d_u, hours=3.0, seed=3):
     from upfsim.registry import make_policy
-    w = build4(duration_h=hours, warmup_h=1.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=hours, warmup_h=1.0, upf_per_site=16, surge=None)
     dbg = []
-    simulate4(w, make_policy("greedyr@1e-2"), Reactive(48.0), life=Life(), seed=seed, obs_mode="report",
+    simulate(w, make_policy("greedyr@1e-2"), Reactive(48.0), life=Life(), seed=seed, obs_mode="report",
               d_u=d_u, debug=dbg)
     return w, [d for d in dbg if d["t"] > 0]
 
 
 def _heaviest(w):
-    return np.array([np.where(w.vis == v)[0][-1] for v in range(w.V)])
+    return np.array([np.where(w.bundle == v)[0][-1] for v in range(w.V)])
 
 
 def test_without_reports_routine_moves_cannot_select_hidden_types():
@@ -123,7 +123,7 @@ def test_blind_destinations_follow_the_source_mix():
     """A worked case: 10,000 unreported sessions in four hidden bins (5,000/4,000/900/100), planned inflow
     split equally between a receiver at the source's site and one elsewhere. Each receiver must get the source mix
     in expectation (the old executor sent all of bin 1 locally and bins 2-4 remotely)."""
-    from upfsim.engine import deal_blind, route_receivers
+    from upfsim.migration import deal_blind, route_receivers
     site = np.array([0, 0, 1])                                  # UPF 0 = source, 1 = local receiver, 2 = remote
     plan = route_receivers(np.array([0, 5000, 5000]), site, 0, 10000)
     assert plan == [(1, 5000, True), (2, 5000, False)]
@@ -144,7 +144,7 @@ def test_blind_destinations_do_not_depend_on_hidden_labels():
     """Relabelling the hidden types of the unreported pool permutes the per-type destination counts and changes
     nothing else: with the same random stream, receiver k's count of (relabelled) type pi(i) equals its count of
     type i before relabelling, and the heavy share sent remotely equals its share of the pool in expectation."""
-    from upfsim.engine import deal_blind
+    from upfsim.migration import deal_blind
     src = np.array([90, 10])                                    # 90 light, 10 heavy; two 50-session destinations
     perm = np.array([1, 0])
     P = np.zeros((2, 1), np.int64); P[:, 0] = src
@@ -162,13 +162,13 @@ def test_without_reports_cross_site_moves_carry_the_moved_mix():
     """End to end at the capped site with no usage reports: the hidden heavy share among cross-site routine moves
     equals that among all routine moves (destination blind to type), within sampling error."""
     from upfsim.registry import make_policy
-    w = build4(duration_h=3.0, warmup_h=1.0, upf_per_site=16, surge=None)
+    w = build_scenario(duration_h=3.0, warmup_h=1.0, upf_per_site=16, surge=None)
     dbg = []
-    simulate4(w, make_policy("greedyr@1e-2"), Reactive(48.0), life=Life(), seed=5, obs_mode="report", d_u=1e9,
+    simulate(w, make_policy("greedyr@1e-2"), Reactive(48.0), life=Life(), seed=5, obs_mode="report", d_u=1e9,
               debug=dbg)
     mv = sum(d["moved"] for d in dbg if d["t"] > 0); mx = sum(d["moved_x"] for d in dbg if d["t"] > 0)
     assert mv.sum() > 2000
-    light = np.array([np.where(w.vis == v)[0][0] for v in range(w.V)])
+    light = np.array([np.where(w.bundle == v)[0][0] for v in range(w.V)])
     if mx.sum() > 200 and mx.sum() < mv.sum() - 200:            # both local and remote destinations used
         p_all, p_x = mv[light].sum() / mv.sum(), mx[light].sum() / mx.sum()
         se = np.sqrt(p_all * (1 - p_all) / mx.sum())

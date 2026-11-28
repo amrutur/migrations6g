@@ -1,0 +1,4 @@
+# four_sites with site 0 limited to 8 UPF slots (the capped edge site of paper2).
+base: four_sites.yaml
+sites:
+  0: {slots: 8}

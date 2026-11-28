@@ -1,7 +1,7 @@
 #!/bin/bash
 # upfsim sweep on SLURM: one array task = one YAML config (the N-th non-comment line of LIST), run on one node with
 # WORKERS single-threaded worker processes. Submit from the repository root, e.g.
-#   sbatch --export=ALL,LIST=sim/configs/paper2/v6/tier1.list --array=1-15 hpc/slurm/upfsim_batch.slurm
+#   sbatch --export=ALL,LIST=docs/analysis/configs/paper2/v6/tier1.list --array=1-15 hpc/slurm/upfsim_batch.slurm
 # Adjust partition, account, cores and time to your cluster; about 0.75 GB of memory per worker.
 #SBATCH --job-name=upfsim
 #SBATCH --nodes=1
@@ -15,7 +15,7 @@
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR}"
-: "${LIST:?pass the config list, e.g. --export=ALL,LIST=sim/configs/paper2/v6/tier1.list}"
+: "${LIST:?pass the config list, e.g. --export=ALL,LIST=docs/analysis/configs/paper2/v6/tier1.list}"
 IDX="${SLURM_ARRAY_TASK_ID:-1}"
 WORKERS="${WORKERS:-60}"
 PY="${PY:-python}"                       # the environment's python (conda activate migrations6g first)

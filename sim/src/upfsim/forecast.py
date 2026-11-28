@@ -16,7 +16,7 @@ class CalendarModel:
         pass
 
     def ratios(self, t, loc, xs):
-        cs = self.w.site == loc
+        cs = self.w.locality == loc
         c0, a0 = self.w.modulation(t)
         out = []
         for x in xs:
@@ -104,3 +104,38 @@ class FittedModel:
         S = np.concatenate([[now[0]], f[:, 0]]); T = np.concatenate([[now[1]], f[:, 1]])
         s0, t0 = np.interp(lag, grid, S), np.interp(lag, grid, T)
         return np.interp(lag + xs, grid, S) / max(s0, 1e-9), np.interp(lag + xs, grid, T) / max(t0, 1e-9)
+
+
+def site_localities(w):
+    """Per site, the localities whose demand it follows: those it is home to; for a site that is home to none (a
+    hub, a national data centre), every locality with a session type that may be anchored there."""
+    out = w.__dict__.get("_site_localities")
+    if out is None:
+        S = int(w.upf_site.max()) + 1
+        home = w.topo.home
+        out = []
+        for s in range(S):
+            locs = np.flatnonzero(home == s)
+            if len(locs) == 0:
+                locs = np.unique(w.locality[w.elig[:, w.upf_site == s].any(1)])
+            out.append(locs)
+        w._site_localities = out
+    return out
+
+
+def site_ratios(model, w, t, s, xs, lc=None):
+    """Forecast ratios (count, throughput) for site s, xs epochs after t: its locality's; with several localities,
+    their mean weighted by the latest measured sessions (count) and throughput per locality (equal weights until a
+    measurement exists)."""
+    locs = site_localities(w)[s]
+    if len(locs) == 1:
+        return model.ratios(t, int(locs[0]), xs)
+    if len(locs) == 0:
+        return np.ones(len(xs)), np.ones(len(xs))
+    ws = wt = np.ones(len(locs))
+    if lc is not None and lc.get("loc_s") is not None:
+        ws = np.maximum(np.asarray(lc["loc_s"], float)[locs], 1e-9); wt = np.maximum(np.asarray(lc["loc_t"], float)[locs], 1e-9)
+    r = [model.ratios(t, int(loc), xs) for loc in locs]
+    cr = sum(w_ * np.asarray(a) for w_, (a, _) in zip(ws, r)) / ws.sum()
+    car = sum(w_ * np.asarray(b) for w_, (_, b) in zip(wt, r)) / wt.sum()
+    return cr, car

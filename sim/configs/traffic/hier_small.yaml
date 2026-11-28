@@ -1,0 +1,68 @@
+# Traffic for the small national hierarchy (topology/hier_small.yaml): the six session classes of paper2 on six
+# localities in three circles (metro m0-m2, a0-a1, c0). The classes without a latency bound in paper2 get 20 ms
+# here [ASSUMED]: their own far-edge site, the sites of their circle and the national site, not another circle.
+# A traffic file says who arrives and how active they are. It knows nothing of sites or UPFs.
+# Values marked [ASSUMED] have no public source; see the paper's Table VIII and docs/workload_model.md.
+
+total_sessions: 800000      # mean active sessions in the region, split by locality weight and class share
+
+# One entry per locality: daily-profile template (business | residential), relative demand, and an optional
+# shift of the daily profile (h, later = positive).
+localities:
+  - {name: m0, type: business,    weight: 1.4, peak_shift_h: 0}
+  - {name: m1, type: residential, weight: 1.0, peak_shift_h: 0}
+  - {name: m2, type: residential, weight: 0.9, peak_shift_h: 0}
+  - {name: a0, type: residential, weight: 0.7, peak_shift_h: 0}
+  - {name: a1, type: business,    weight: 0.6, peak_shift_h: 0}
+  - {name: c0, type: residential, weight: 0.4, peak_shift_h: 0}
+
+# Session types (every locality has every type; a locality's sessions of one type are a session bundle). share: of the locality's sessions; mean: mean per-session
+# rate (units of the internet class); on_frac, corr_s: ON/OFF burst duty cycle and correlation time (per-session
+# sd = mean / on_frac * sqrt(on_frac (1 - on_frac))); critical: counted in the QoS measure; pkt_bytes: typical
+# packet size (sets CPU per byte when cpu_spread > 1). Where a session may be anchored:
+#   max_latency_ms   the sites whose data-plane latency from the session's locality is within this (null: any
+#                    site connected to the locality); the latencies are in the topology file (access)
+#   pinned           true: only the locality's home site, whatever the latency (a policy constraint)
+# Burst parameters and packet sizes are [ASSUMED] (3GPP traffic-model style), and swept.
+session_types:
+  - {name: internet,   share: 0.50, mean: 1.0,  on_frac: 0.15, corr_s: 15.0, max_latency_ms: 20,   pinned: false, critical: false, pkt_bytes: 900}
+  - {name: iot,        share: 0.15, mean: 0.05, on_frac: 0.05, corr_s: 30.0, max_latency_ms: 20,   pinned: false, critical: false, pkt_bytes: 120}
+  - {name: short,      share: 0.15, mean: 1.0,  on_frac: 0.50, corr_s: 10.0, max_latency_ms: 20,   pinned: false, critical: false, pkt_bytes: 700}
+  - {name: voice,      share: 0.05, mean: 0.1,  on_frac: 0.40, corr_s: 2.0,  max_latency_ms: 8,    pinned: false, critical: true,  pkt_bytes: 120}
+  - {name: xr,         share: 0.10, mean: 6.0,  on_frac: 0.90, corr_s: 1.0,  max_latency_ms: 2,    pinned: false, critical: true,  pkt_bytes: 1200}
+  - {name: enterprise, share: 0.05, mean: 2.0,  on_frac: 0.10, corr_s: 60.0, max_latency_ms: null, pinned: true,  critical: false, pkt_bytes: 800}
+
+profile:
+  peak_trough: 6.0          # daily peak-to-trough ratio of a locality's demand
+  beta: 0.1                 # share of the daily log-swing in the session count (rest in per-session rate)
+
+lifetime:                   # two exponential branches, drawn at arrival
+  short_share: 0.2          # share of arrivals in the short branch
+  short_mean_s: 1800.0
+  long_mean_s: 86400.0
+
+heaviness:                  # per-session volume multiplier: lognormal, cut into types by probability
+  sigma: 1.0
+  probs: [0.5, 0.4, 0.09, 0.01]   # share of sessions per type (type value = bin mean)
+  redraw_h: null            # mean time a session keeps its type (h); null = for life [ASSUMED]
+
+noise:                      # log-activity noise: persistent + fast OU, common + per-locality parts (null: none)
+  tau_slow_s: 45525.0       #   persistent time constant (12.6 h; fitted to the Milan data)
+  sd_slow: 0.1162           #   persistent sd (log scale; fitted)
+  tau_fast_s: 60.0
+  sd_fast: 0.0065
+  rho_loc: 0.9              #   correlation between localities
+
+# CPU per unit throughput differs by class (packet size): ratio of the most to the least intensive class.
+# 1 = one intensity; bound 1500/64 ~ 23 (full-size vs minimum packets).
+cpu_spread: 1.0
+
+# A recorded traffic trace (.npz, written by `upfsim trace`), or null to draw the traffic from the seed. A trace
+# fixes the initial population, the arrivals and the activity of every step; it must have been made from this
+# traffic section and the same time section. The burst noise is still drawn from the run's seed.
+trace: null
+
+# Events: a factor on a locality's demand over a window (h from the start of the run); ramp_min: linear rise
+# before and fall after the window (0 = step). Unannounced: no planner knows them in advance.
+events:
+  - {locality: m0, factor: 2.0, window_h: [38.0, 40.0], ramp_min: 0.0}

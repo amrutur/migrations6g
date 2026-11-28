@@ -1,0 +1,16 @@
+# tier1: one config per PBS array element
+docs/analysis/configs/paper2/v6/tier1/count_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/count_db_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/count_cal_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/count_ramp_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/count_spinup_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/lifecycle_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/lifecycle_nofill_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/lifecycle_release_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/standards_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/standards_ratchet_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/req_mu_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/req_scope_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/req_drain_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/req_cooldown_v6s10.yaml
+docs/analysis/configs/paper2/v6/tier1/req_limits_v6s10.yaml

@@ -8,7 +8,10 @@ Placement keys (`policy`):
   '<base>@<budget>' adds routine migration with a per-epoch budget (fraction of sessions):
     greedy (JSQ-S+GM), greedy-site, greedyr (JSQ-R+GM), greedyr-site, greedy-raw (JSQ+GM),
     greedyz / greedyz-site / greedyz-raw (risk-aware: sources and receivers ranked by mean + 2.33 sd),
-    twotier (TWO-TIER+M), twotier-site (cross-site forbidden), twotier-x<lam> (cross-site moves cost lam extra)
+    twotier (TWO-TIER+M), twotier-site (cross-site forbidden), twotier-x<lam> (cross-site moves cost lam extra),
+    twotier-h<H> / twotier-fit<H> (TWO-TIER+M looking ahead to H hours, at offsets 0, H/4, H/2, H, from the known
+    calendar or from the planner's own fitted forecaster); any twotier key + '-wr' before '@' executes the shares by
+    weighted random selection (Taiji-style) instead of deficit tracking
 Count keys (`controller`):
   reactive (REACT), reactive+m, hpa, hpa+m, mpc-even (MPC-E), mpc-dist (MPC-D), mpc-dist+m, mpc-dist@<lam_mig>,
   ratchet (RATCHET), reactive-slow@<epochs> (SLOW-xh), joint-mpc (MPC-J: places and counts; the policy is ignored)
@@ -25,7 +28,8 @@ LAM_MIG = 0.2
 
 PLANNER_DEFAULTS = dict(view_tau_s=VIEW_TAU, risk_z=2.33,
                         twotier=dict(v_load=1.0, lam_churn=0.2, delta=0.5, eps=0.05, lookahead_h=[0.0, 1.0, 2.0],
-                                     survivor_bound=False, v0_floor="eps", cross_budget=None),
+                                     cross_budget=None,
+                                     qp_solver="CLARABEL", sparse=False),
                         greedy=dict(tol=2.0, cross_budget=None), jwq=dict(horizon_epochs=1, tie=1e-3))
 # (constructor-level defaults reproduce v4; sim/configs/defaults.yaml sets the v5 values)
 CONTROLLER_DEFAULTS = dict(
@@ -46,7 +50,7 @@ def _merge(d, o):
 
 def smoothed(p, tau=VIEW_TAU, mode="total"):
     """mode 'total': EWMA of the whole throughput term; 'rate': EWMA of the per-session throughput term x exact
-    session count (docs/joint_formulation.md section 12 item 15)."""
+    session count."""
     p.view_tau, p.view_mode = tau, mode
     p.name = p.name + f"~{'r' if mode == 'rate' else ''}{tau:g}"
     return p
@@ -57,8 +61,8 @@ def make_policy(key, planners=None):
     P = _merge(PLANNER_DEFAULTS, planners)
     vt, z, tt, gr, jw = P["view_tau_s"], P["risk_z"], P["twotier"], P["greedy"], P["jwq"]
     S = lambda p, mode="total": smoothed(p, vt, mode)
-    tkw = dict(z=z, lam_churn=tt["lam_churn"], delta=tt["delta"], eps=tt["eps"], survivor_bound=tt["survivor_bound"],
-               v0_floor=tt["v0_floor"], cross_budget=tt["cross_budget"])
+    tkw = dict(z=z, lam_churn=tt["lam_churn"], delta=tt["delta"], eps=tt["eps"],
+               cross_budget=tt["cross_budget"], qp_solver=tt["qp_solver"], sparse=tt["sparse"])
     TT = lambda **kw: TwoTier(Vpen=tt["v_load"], **tkw, **kw)
     GM = lambda b, **kw: GreedyMig(budget=b, tol=gr["tol"], cross_budget=gr["cross_budget"], **kw)
     table = {
@@ -67,7 +71,7 @@ def make_policy(key, planners=None):
         "jsq-rate300": lambda: JSQSmooth(vt, "rate"), "p2c-ewma300": lambda: S(P2C()),
         "p2c-rate300": lambda: S(P2C(), "rate"),
         "jwq": lambda: JWQ(jw["horizon_epochs"], tie=jw["tie"]),
-        "jwq-wr": lambda: JWQ(jw["horizon_epochs"], tie=jw["tie"], legacy=True),
+        "jwq-wr": lambda: JWQ(jw["horizon_epochs"], tie=jw["tie"], weighted_random=True),
         "twotier": lambda: TT(), "jsq+mig": lambda: GM(0.002),
         "twotier-fit": lambda: two_tier_fit(tuple(tt["lookahead_h"]), Vpen=tt["v_load"], **tkw),
         "jsq-risk": lambda: JSQRisk(z), "jsq-risk-rate300": lambda: JSQRisk(z, view_tau=vt, view_mode="rate"),
@@ -75,6 +79,24 @@ def make_policy(key, planners=None):
         "jsq-cap-risk": lambda: JSQRisk(z, score="absolute_headroom"),
         "jsq-cap-risk-rate300": lambda: JSQRisk(z, view_tau=vt, view_mode="rate", score="absolute_headroom"),
     }
+    if key.startswith("away") and "_" in key:
+        # the same policy with a preference for near sites: away<b>_<key> adds b UpfOI points per ms of extra
+        # data-plane latency over the home site to a UPF's score (SMFConfig.away_bias)
+        head, rest = key.split("_", 1)
+        pl = make_policy(rest, planners)
+        pl.smf = pl.smf.with_(away_bias=float(head[4:])); pl.name = head + "_" + pl.name
+        return pl
+    if key.startswith("slot_"):
+        # the same policy with new sessions sent to the site with the least load per usable slot (SMFConfig.score)
+        pl = make_policy(key[5:], planners)
+        pl.smf = pl.smf.with_(score="site_slot"); pl.name = "slot_" + pl.name
+        return pl
+    if "@" in key and key.split("@")[0].startswith("twotier") and key.split("@")[0].endswith("-wr"):
+        # Taiji-style execution: the SMFs draw each new session's UPF at random by the planned shares
+        # (stateless weighted selection, no deficits and no load term) instead of the standard deficit rule
+        pl = make_policy(key.replace("-wr@", "@"), planners)
+        pl.smf = pl.smf.with_(selection="weighted_random"); pl.name += "[wr]"
+        return pl
     if "@" in key:
         base, b = key.split("@"); b = float(b)
         mig = {"greedy": lambda: S(GM(b)), "greedy-site": lambda: S(GM(b, scope="site")),
@@ -88,6 +110,14 @@ def make_policy(key, planners=None):
             p = TT(mig=b); p.name += f"@{b:g}"; return p
         if base == "twotier-site":
             p = TT(mig=b, cross="forbid"); p.name += f"[site]@{b:g}"; return p
+        if base.startswith("twotier-h") or base.startswith("twotier-fit"):
+            # look-ahead over offsets 0, H/4, H/2, H hours: risk at each offset from the known calendar (-h) or
+            # the planner's own fitted forecaster (-fit); the plan (split + moves) must hold at every offset
+            fit = base.startswith("twotier-fit"); H = float(base[len("twotier-fit" if fit else "twotier-h"):])
+            offs = (0.0, H / 4, H / 2, H)
+            if fit:
+                pl = two_tier_fit(offs, Vpen=tt["v_load"], mig=b, **tkw); pl.name += f"@{b:g}"; return pl
+            p = TT(mig=b, horizon=tuple(h * 3600.0 for h in offs)); p.name += f"+cal@{b:g}"; return p
         if base.startswith("twotier-x"):
             lam = float(base[len("twotier-x"):])
             p = TT(mig=b, lam_cross=lam); p.name += f"[x{lam:g}]@{b:g}"; return p

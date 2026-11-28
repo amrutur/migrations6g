@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run one Python script from the repo on one node (e.g. the confirmation runs, which need the sweep's rows first).
 # Submit from the repo root, typically after the sweep arrays:
-#   qsub -v SCRIPT=sim/configs/paper2/v6_1/extra/confirm.py -W depend=afterany:<array id> hpc/pbs/upfsim_script.pbs
+#   qsub -v SCRIPT=docs/analysis/configs/paper2/v6_1/extra/confirm.py -W depend=afterany:<array id> hpc/pbs/upfsim_script.pbs
 #PBS -N upfsim-script
 #PBS -q workq
 #PBS -l select=1:ncpus=128

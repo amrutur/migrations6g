@@ -1,7 +1,7 @@
 # Workload model
 
 What `upfsim` simulates as demand, and where each parameter comes from. Every parameter is in
-`sim/configs/defaults.yaml`; the paper's values are in its Table VIII. Labels in the last column:
+`sim/configs/traffic/paper2.yaml` and `sim/configs/defaults.yaml`; the paper's values are in its Table VIII. Labels in the last column:
 
 - **measured (source)**: the value is reported by the cited study;
 - **fitted**: we fitted it to a public dataset;

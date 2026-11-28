@@ -1,0 +1,42 @@
+# Four sites in a chain, 16 UPF slots each: the region of paper2.
+# A topology file says where UPFs are, which sites can serve which locality and at what data-plane latency, and
+# what it costs to move a session between sites. It knows nothing of time or randomness.
+
+# One entry per site: usable UPF slots, and the localities whose home site this is (by name, from the traffic file).
+sites:
+  - {name: s0, slots: 16, serves: [l0]}
+  - {name: s1, slots: 16, serves: [l1]}
+  - {name: s2, slots: 16, serves: [l2]}
+  - {name: s3, slots: 16, serves: [l3]}
+
+# Physical links between sites, undirected: [a, b] or [a, b, {latency_ms: x}]. Used only to derive `access`.
+links:
+  - [s0, s1]
+  - [s1, s2]
+  - [s2, s3]
+
+# Access: the data-plane latency (ms) from each locality to each site that can serve it. A session of a class
+# may be anchored at the sites within the class's max_latency_ms (traffic file). Either
+#   derive: links      latency = attach_ms (locality to its home site) + the shortest path over the links
+#                      (link_ms per link unless the link states its own); every site reachable over the links
+#                      can serve the locality
+# or  table: {l0: {s0: 1, s1: 6}, l1: {s1: 1}, ...}  stated directly (a pair not listed is not connected).
+access:
+  derive: links
+  attach_ms: 1.0
+  link_ms: 5.0
+  table: null
+
+# Migration: the cost of moving a session's anchor from one site to another (the move and its disruption; a
+# cross-site move changes the address). Planners that price moves multiply their price by it.
+#   pairs: null, or {s0: {s1: 2.0}, ...} to override single ordered pairs.
+migration:
+  within_site: 0.0
+  cross_site: 1.0
+  pairs: null
+
+capacity:
+  util: 0.55                # per-UPF capacity sized so cap_basis UPFs per site carry the region's mean load at
+  cap_basis: 4              #   this utilisation
+  factor: null              # per-site UPF capacity multiplier, e.g. [1, 2, 1, 1] (a mixed fleet)
+

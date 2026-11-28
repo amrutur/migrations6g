@@ -8,14 +8,14 @@ from .constants import BOOT, SERVE
 from .forecast import CalendarModel
 from .count import tail_steps
 from .placement import Planner
-from .smf import Advisory
+from .decisions import CountDecision, Decision, PlacementAdvice
 from .world import _site_max, elig_groups
 
 
 class JointMPC(Planner):
     """Case 4 of section 11.1: the LP as the COUNT planner. Receding-horizon, sticky-session version of the fluid
     bound (a), on the fitted forecast instead of the realised demand. One object is both the placement policy
-    and the count controller (pass it twice to simulate4).
+    and the count controller (pass it twice to simulate).
 
     Per epoch, over the move-blocked horizon (tail_steps): continuous serving count m[s, b] per site and block,
     and the split P[g, s, b] of eligibility group g's NEW load over its eligible sites.
@@ -28,7 +28,7 @@ class JointMPC(Planner):
     JSQ-like default that removes the LP's degeneracy (one epoch's new load is ~0.1 % of the stock, so the
     split is otherwise free); the LP departs from it only where the plan gains (a binding site, a forecast).
     The first block's count is rounded up and applied (the shared lifecycle executes it); P[:, :, 0] is advised
-    to the SMFs as this epoch's site shares (Advisory.site_shares), which they execute with the standard rule
+    to the SMFs as this epoch's site weights (PlacementAdvice.site_weights), which they execute with the standard rule
     (deficit tracking against the load; upfsim.smf). Within a site the load is assumed balanced (as MPC-even)."""
 
     def __init__(self, target=48.0, H=8, spinup=120.0, epoch=60.0, w_over=10.0, lam_inst=0.25, lam_switch=1.0,
@@ -49,20 +49,26 @@ class JointMPC(Planner):
         for gi, (_, vs) in enumerate(self.G):
             self.g_of[vs] = gi
 
-    def advisory(self):
-        """Site shares of this epoch's new sessions, per visible class (None before the first plan)."""
+    def advice(self):
+        """Site weights of this epoch's new sessions, per bundle (None before the first plan)."""
         if self.P is None:
             return None
-        return Advisory(site_shares=np.array([self.P[self.g_of[v]] for v in range(self.w.V)]))
+        return PlacementAdvice(site_weights=np.array([self.P[self.g_of[v]] for v in range(self.w.V)]))
 
     # ---- count role ----
     def initial(self, w):
         return np.array([i % self.slots < self.start for i in range(w.M)])
 
-    def decide(self, t, lm, serving, w):
+    def decide(self, obs, w):
+        """Counts and, in the same Decision, site weights (the count role and the placement role at once)."""
+        serving = self.serving(obs, w)
+        return Decision(counts=CountDecision(serving), placement=self.advice())
+
+    def serving(self, obs, w):
         from scipy.optimize import linprog
         import scipy.sparse as sp
-        lc = self.lifecycle; st, t_ready = lc["st"], lc["t_ready"]
+        t, lc = obs.t, obs.usage
+        st, t_ready = obs.state, obs.t_ready
         if self.model is None:
             self.model = CalendarModel(w, self.epoch)
         self.model.observe(lc)
@@ -76,7 +82,7 @@ class JointMPC(Planner):
         nb = len(steps)
         offs = np.array([xs[-1] for _, xs in steps]); dur = np.array([d for d, _ in steps])
         # forecast ratios per locality at each block end (count ratio, throughput ratio)
-        nL = int(w.site.max()) + 1
+        nL = int(w.locality.max()) + 1
         CR = np.ones((nL, nb)); CAR = np.ones((nL, nb))
         for loc in range(nL):
             cr, car = self.model.ratios(t, loc, list(offs))
@@ -84,7 +90,7 @@ class JointMPC(Planner):
         dw = w.spec.dwell
         occ = dw.q * dw.H / (dw.q @ dw.H)
         surv = np.array([(occ * np.exp(-o * self.epoch / dw.H)).sum() for o in offs])     # existing sessions
-        loc_v = np.array([int(w.site[np.where(w.vis == v)[0][0]]) for v in range(w.V)])
+        loc_v = np.array([int(w.locality[np.where(w.bundle == v)[0][0]]) for v in range(w.V)])
         G = self.G; nG = len(G)
         E = np.zeros((nG, nS, nb)); D = np.zeros((nG, nb))
         for gi, (_, vs) in enumerate(G):

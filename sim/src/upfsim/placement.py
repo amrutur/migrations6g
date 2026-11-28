@@ -1,7 +1,7 @@
 """Placement: an SMF configuration plus an optional advisory planner (see upfsim.smf for the standard SMF rule).
 
 A `Placement` bundles what the network does (SMFConfig: view, selection rule) with what a planner advises
-(Planner.plan(obs, n) -> Advisory: target shares, load-score bias, migration requests). The constructors below keep
+(Planner.plan(obs, n) -> Decision with upfsim.decisions.PlacementAdvice: weights, load-score bias, moves). The constructors below keep
 the policy names used in paper2 (Table II); each returns a Placement:
 
   Static        capacity-weighted random (NRF static `capacity` weight; no load information)
@@ -21,21 +21,23 @@ from dataclasses import dataclass, field
 
 from . import solvelog
 from .forecast import FittedModel
-from .smf import Advisory, SMFConfig
+from .decisions import Decision, PlacementAdvice, moves_from_delta
+from .smf import SMFConfig
 from .smf import eligible as _eligible
 
 
 
 
 class Planner:
-    """Advisory planner. reset(world, rng, K); initial() -> Advisory before the first plan (or None);
-    plan(obs, n) -> Advisory or None, at each epoch boundary (n: the planner's belief of the type counts)."""
+    """Placement planner. reset(world, rng, K); initial_advice() -> PlacementAdvice before the first plan (or None);
+    plan(obs, n) -> Decision (its placement part) or None, at each epoch boundary (n: the planner's belief of the
+    hidden-class counts per UPF)."""
     name = "none"
 
     def reset(self, w, rng, K):
         self.w, self.rng, self.K = w, rng, K
 
-    def initial(self):
+    def initial_advice(self):
         return None
 
     def plan(self, obs, n):
@@ -50,7 +52,7 @@ class InPlacePlanner(Planner):
         n0 = n.copy()
         self.plan_inplace(obs, n)
         d = n - n0
-        return self.advise(Advisory(migrate=d if d.any() else None))
+        return Decision(placement=self.advise(PlacementAdvice(moves=moves_from_delta(d, self.w) if d.any() else None)))
 
     def advise(self, adv):
         return adv
@@ -160,18 +162,21 @@ class TwoTierPlanner(InPlacePlanner):
        Tier 2 is the standard SMF rule (upfsim.smf): deficit tracking of the target shares against the load."""
 
     def __init__(self, Vpen=1.0, z=2.33, mig=0.0, lam_churn=0.2, delta=0.5, eps=0.05, theta_crit=None,
-                 horizon=(0.0,), name=None, lam_cross=0.0, cross="allow", survivor_bound=False,
-                 v0_floor="eps", cross_budget=None):
+                 horizon=(0.0,), name=None, lam_cross=0.0, cross="allow",
+                 cross_budget=None, qp_solver="CLARABEL",
+                 sparse=False):
         """lam_cross: extra cost per cross-site migration (per class, the per-site net outflow; normalised like
         lam_churn). cross="forbid": per class and site, migration outflow equals inflow (moves stay in a site).
         cross_budget: cap on cross-site moves per epoch as a share of sessions (None: no cap).
-        survivor_bound: cap migrations at the sessions that survive the epoch, so the modelled
-        population kappa N + z - y stays >= 0 (False: y <= N, as v4). v0_floor: the variance at which the burst sd is
-        linearised on a UPF with almost no sessions -- "eps" (1e-6, v4: a steep, conservative tangent on a new UPF)
-        or "site_mean" (the mean variance of the serving UPFs at the same site)."""
+        Migrations are capped at the sessions that survive the epoch, so the modelled population kappa N + z - y
+        stays >= 0; the burst sd of a nearly empty UPF is linearised at the mean variance of the serving UPFs at
+        its site (so a new UPF is not treated as burst-free). sparse: build the same LP/QP with
+        variables only where they can be nonzero (arrival shares on eligible on-UPFs, moves out of slots that hold
+        sessions, moves into eligible on-UPFs) instead of full class x slot arrays pinned to zero; same optimum,
+        a much smaller problem."""
         self.Vpen, self.z, self.mig, self.lam_churn, self.delta, self.eps = Vpen, z, mig, lam_churn, delta, eps
-        self.survivor_bound, self.v0_floor, self.cross_budget = survivor_bound, v0_floor, cross_budget
-        self.lam_cross, self.cross = lam_cross, cross
+        self.cross_budget = cross_budget
+        self.lam_cross, self.cross, self.qp_solver, self.sparse = lam_cross, cross, qp_solver, sparse
         self.theta_crit, self.horizon = theta_crit, tuple(horizon)
         tag = f"V={Vpen:g},z={z:g}" + (",mig" if mig else "") + (f",qos{theta_crit:g}" if theta_crit else "") \
             + (f",H{int(max(horizon) / 3600)}h" if max(horizon) > 0 else "")
@@ -187,8 +192,8 @@ class TwoTierPlanner(InPlacePlanner):
         self.failures = 0
         self.theta = qos_theta(w, self.theta_crit) if self.theta_crit else np.full(M, 100.0)
 
-    def initial(self):
-        return Advisory(shares=self.tw.copy())         # capacity-proportional until the first plan
+    def initial_advice(self):
+        return PlacementAdvice(upf_weights=self.tw.copy())   # capacity-proportional until the first plan
 
     def plan_inplace(self, obs, n):
         import cvxpy as cp
@@ -202,17 +207,19 @@ class TwoTierPlanner(InPlacePlanner):
         # per-arrival mean/variance of a visible class: mix of its hidden classes by current population share
         av = np.zeros((V, M)); bv = np.zeros((V, M)); elv = np.zeros((V, M), bool)
         for v in range(V):
-            cs = np.where(w.vis == v)[0]
+            cs = np.where(w.bundle == v)[0]
             sh = n[cs].sum(1).astype(float) + 1e-9; sh = sh / sh.sum()
             av[v] = (sh[:, None] * a[cs]).sum(0); bv[v] = (sh[:, None] * b[cs]).sum(0)
             elv[v] = w.elig[cs[0]] & on
         E = np.maximum(obs.arr_hat, 0.0)
+        if self.sparse:
+            return self._plan_sparse(obs, n, a, b, keep, av, bv, elv, E, on, onj, T)
         x = cp.Variable((V, M), nonneg=True)
         cons = [cp.sum(x, axis=1) == 1, cp.multiply(x, 1.0 - elv) == 0]
         if self.mig > 0:
             y = cp.Variable((C, M), nonneg=True); zz = cp.Variable((C, M), nonneg=True)
             elc = w.elig & on[None, :]
-            cons += [y <= (np.floor(keep) if self.survivor_bound else n), cp.multiply(zz, 1.0 - elc) == 0,
+            cons += [y <= np.floor(keep), cp.multiply(zz, 1.0 - elc) == 0,
                      cp.sum(y, axis=1) == cp.sum(zz, axis=1),
                      cp.sum(y) <= self.mig * max(n.sum(), 1.0)]
             if self.cross == "forbid" or self.lam_cross > 0 or self.cross_budget is not None:
@@ -233,27 +240,26 @@ class TwoTierPlanner(InPlacePlanner):
         fa0, fi0 = w.modulation(obs.t)
         risks, cnts = [], []
         V0 = np.maximum((b * n).sum(0), 1e-6)
-        if self.v0_floor == "site_mean":                                  # a nearly empty UPF: linearise at the
-            for s_ in np.unique(w.upf_site[onj]):                        # site's mean variance, not near zero
-                js = onj[w.upf_site[onj] == s_]
-                mv = V0[js].mean()
-                V0[js] = np.where(V0[js] < 0.1 * mv, mv, V0[js])
+        for s_ in np.unique(w.upf_site[onj]):                            # a nearly empty UPF: linearise at the
+            js = onj[w.upf_site[onj] == s_]                               # site's mean variance, not near zero
+            mv = V0[js].mean()
+            V0[js] = np.where(V0[js] < 0.1 * mv, mv, V0[js])
         for h in self.horizon:
             fah, fih = w.modulation(obs.t + h)
             gi = fih / np.maximum(fi0, 1e-9)                              # intensity growth per class
-            sv = np.array([(fah[w.vis == vv] / np.maximum(fa0[w.vis == vv], 1e-9)).mean() for vv in range(V)])
+            sv = np.array([(fah[w.bundle == vv] / np.maximum(fa0[w.bundle == vv], 1e-9)).mean() for vv in range(V)])
             # arrivals over [0, T+h] that are still present at h: per hidden class, rate * H * (1 - exp(-(T+h)/H))
             Eh = np.zeros(V)
             for vv in range(V):
-                cs = np.where(w.vis == vv)[0]
+                cs = np.where(w.bundle == vv)[0]
                 sh = n[cs].sum(1).astype(float) + 1e-9; sh = sh / sh.sum()
                 Hc = w.hold[cs]
                 frac = (sh * Hc * (1.0 - np.exp(-(T + h) / Hc))).sum() / T   # surviving arrivals per epoch-rate
                 Eh[vv] = E[vv] * frac * sv[vv]
             surv = np.exp(-h / w.hold)[:, None]
             ah, bh = a * gi[:, None], b * gi[:, None] ** 2
-            avh = av * np.array([gi[w.vis == vv].mean() for vv in range(V)])[:, None]
-            bvh = bv * np.array([gi[w.vis == vv].mean() for vv in range(V)])[:, None] ** 2
+            avh = av * np.array([gi[w.bundle == vv].mean() for vv in range(V)])[:, None]
+            bvh = bv * np.array([gi[w.bundle == vv].mean() for vv in range(V)])[:, None] ** 2
             mean_h = cp.sum(cp.multiply(ah, cp.multiply(surv, pop)), axis=0) \
                 + cp.sum(cp.multiply(avh, cp.multiply(Eh[:, None], x)), axis=0)
             var_h = cp.sum(cp.multiply(bh, cp.multiply(surv, pop)), axis=0) \
@@ -280,21 +286,26 @@ class TwoTierPlanner(InPlacePlanner):
                 if self.cross != "forbid" and self.lam_cross > 0:
                     obj = obj + self.lam_cross * 100.0 * cp.sum(ox) / max(n.sum(), 1.0)
             pb = cp.Problem(cp.Minimize(obj), cons + capc + [risk_all <= tstar + self.delta])
-            pb.solve(solver="CLARABEL")
+            pb.solve(solver=self.qp_solver)
             if x.value is None:
                 raise RuntimeError(pb.status)
         except Exception:
             self.failures += 1; solvelog.note("twotier_failures")      # previous advice is kept
             self.new_shares = False
             return 0
-        X = np.maximum(x.value, 0) * elv
+        return self._finish(np.maximum(x.value, 0) * elv, None if (self.mig <= 0 or y.value is None) else
+                            (y.value, zz.value), n)
+
+    def _finish(self, X, yz, n):
+        """Adopt the planned shares X (V, M) and execute the planned moves yz = (y, z) (C, M) on n in place."""
+        w = self.w; M = w.M
         rs = X.sum(1, keepdims=True)
         self.tw = np.where(rs > 1e-9, X / np.maximum(rs, 1e-12), self.tw)
         self.new_shares = True                                             # (deficit clamp: set by the SMF)
         moved = 0
-        if self.mig > 0 and y.value is not None:
-            yv = np.minimum(np.rint(np.maximum(y.value, 0)).astype(np.int64), n)
-            zv = np.maximum(zz.value, 0)
+        if yz is not None:
+            yv = np.minimum(np.rint(np.maximum(yz[0], 0)).astype(np.int64), n)
+            zv = np.maximum(yz[1], 0)
             groups = [np.arange(M)] if self.cross != "forbid" else \
                 [np.where(w.upf_site == s_)[0] for s_ in range(int(w.upf_site.max()) + 1)]
             for c in np.where(yv.sum(1) > 0)[0]:
@@ -311,9 +322,111 @@ class TwoTierPlanner(InPlacePlanner):
                     n[c, g] += add - yv[c, g]; moved += q
         return moved
 
+    def _plan_sparse(self, obs, n, a, b, keep, av, bv, elv, E, on, onj, T):
+        import cvxpy as cp
+        import scipy.sparse as sp
+        w = self.w; C, M, V = w.C, w.M, w.V
+        ix = np.nonzero(elv)                                                 # (v, j) arrival shares
+        Kx = len(ix[0])
+        mig = self.mig > 0
+        if mig:
+            bound = np.floor(keep)
+            iy = np.nonzero(bound > 0); iz = np.nonzero(w.elig & on[None, :])
+            mig = len(iy[0]) > 0 and len(iz[0]) > 0
+        x = cp.Variable(Kx, nonneg=True)
+        col = lambda idx, coef, rows=M: sp.csr_matrix((coef, (idx[1], np.arange(len(idx[0])))), shape=(rows, len(idx[0])))
+        Rx = sp.csr_matrix((np.ones(Kx), (ix[0], np.arange(Kx))), shape=(V, Kx))
+        cons = [Rx @ x == 1]
+        if mig:
+            Ky, Kz = len(iy[0]), len(iz[0])
+            y = cp.Variable(Ky, nonneg=True); zz = cp.Variable(Kz, nonneg=True)
+            Ry = sp.csr_matrix((np.ones(Ky), (iy[0], np.arange(Ky))), shape=(C, Ky))
+            Rz = sp.csr_matrix((np.ones(Kz), (iz[0], np.arange(Kz))), shape=(C, Kz))
+            cons += [y <= bound[iy], Ry @ y == Rz @ zz, cp.sum(y) <= self.mig * max(n.sum(), 1.0)]
+            if self.cross == "forbid" or self.lam_cross > 0 or self.cross_budget is not None:
+                S_ = int(w.upf_site.max()) + 1
+                Gy = sp.csr_matrix((np.ones(Ky), (iy[0] * S_ + w.upf_site[iy[1]], np.arange(Ky))), shape=(C * S_, Ky))
+                Gz = sp.csr_matrix((np.ones(Kz), (iz[0] * S_ + w.upf_site[iz[1]], np.arange(Kz))), shape=(C * S_, Kz))
+                if self.cross == "forbid":
+                    cons.append(Gy @ y - Gz @ zz == 0)
+                else:
+                    ox = cp.Variable(C * S_, nonneg=True)
+                    cons.append(ox >= Gy @ y - Gz @ zz)
+                    if self.cross_budget is not None:
+                        cons.append(cp.sum(ox) <= self.cross_budget * max(n.sum(), 1.0))
+
+        def lin(cA, cV):
+            """Per-UPF sum over classes of cA * pop + over visible classes of cV * x, as (constant, expression)."""
+            c0 = (cA * keep).sum(0)
+            e = col(ix, cV[ix]) @ x
+            if mig:
+                e = e + col(iz, cA[iz]) @ zz - col(iy, cA[iy]) @ y
+            return c0, e
+
+        fa0, fi0 = w.modulation(obs.t)
+        V0 = np.maximum((b * n).sum(0), 1e-6)
+        for s_ in np.unique(w.upf_site[onj]):                            # site mean variance (as the dense form)
+            js = onj[w.upf_site[onj] == s_]
+            mv = V0[js].mean()
+            V0[js] = np.where(V0[js] < 0.1 * mv, mv, V0[js])
+        risks, cnts = [], []
+        for h in self.horizon:                                            # as the dense form (plan_inplace)
+            fah, fih = w.modulation(obs.t + h)
+            gi = fih / np.maximum(fi0, 1e-9)
+            sv = np.array([(fah[w.bundle == vv] / np.maximum(fa0[w.bundle == vv], 1e-9)).mean() for vv in range(V)])
+            Eh = np.zeros(V)
+            for vv in range(V):
+                cs = np.where(w.bundle == vv)[0]
+                sh = n[cs].sum(1).astype(float) + 1e-9; sh = sh / sh.sum()
+                Hc = w.hold[cs]
+                Eh[vv] = E[vv] * (sh * Hc * (1.0 - np.exp(-(T + h) / Hc))).sum() / T * sv[vv]
+            surv = np.exp(-h / w.hold)[:, None]
+            gv = np.array([gi[w.bundle == vv].mean() for vv in range(V)])[:, None]
+            m0, me = lin(a * gi[:, None] * surv, av * gv * Eh[:, None])
+            v0, ve = lin(b * gi[:, None] ** 2 * surv, bv * gv ** 2 * Eh[:, None])
+            c0, ce = lin(np.broadcast_to(surv, (C, M)), np.broadcast_to(Eh[:, None], (V, M)))
+            sq = np.sqrt(V0)
+            r0 = m0 + self.z * (sq + (v0 - V0) / (2.0 * sq)) - self.theta
+            risks.append(r0[onj] + (me + self.z * ve / (2.0 * sq))[onj])
+            cnts.append((c0, ce))
+            if h == self.horizon[0]:
+                mean0 = (m0[onj], me[onj])
+        risk_all = cp.hstack(risks)
+        fin = np.where(np.isfinite(w.hard_cap) & on)[0]
+        capc = [c0[fin] + ce[fin] <= w.hard_cap[fin] for c0, ce in cnts] if len(fin) else []
+        tau = cp.Variable()
+        solvelog.note("twotier_solves")
+        try:
+            pa = cp.Problem(cp.Minimize(tau), cons + capc + [risk_all <= tau])
+            pa.solve(solver="HIGHS")
+            if pa.status not in ("optimal", "optimal_inaccurate"):
+                pa = cp.Problem(cp.Minimize(tau), cons + [risk_all <= tau]); pa.solve(solver="HIGHS")
+                capc = []; solvelog.note("twotier_caps_dropped")
+            tstar = float(tau.value)
+            obj = self.eps * cp.sum_squares(mean0[0] + mean0[1]) / len(onj) / 100.0
+            if mig:
+                obj = obj + self.lam_churn * 100.0 * cp.sum(y) / max(n.sum(), 1.0)
+                if self.cross != "forbid" and self.lam_cross > 0:
+                    obj = obj + self.lam_cross * 100.0 * cp.sum(ox) / max(n.sum(), 1.0)
+            pb = cp.Problem(cp.Minimize(obj), cons + capc + [risk_all <= tstar + self.delta])
+            pb.solve(solver=self.qp_solver)
+            if x.value is None:
+                raise RuntimeError(pb.status)
+        except Exception:
+            self.failures += 1; solvelog.note("twotier_failures")
+            self.new_shares = False
+            return 0
+        X = np.zeros((V, M)); X[ix] = np.maximum(x.value, 0)
+        yz = None
+        if mig and y.value is not None:
+            yd = np.zeros((C, M)); yd[iy] = y.value
+            zd = np.zeros((C, M)); zd[iz] = zz.value
+            yz = (yd, zd)
+        return self._finish(X, yz, n)
+
     def advise(self, adv):
         if getattr(self, "new_shares", False):
-            adv.shares = self.tw.copy()
+            adv.upf_weights = self.tw.copy()
         return adv
 
 
@@ -333,12 +446,12 @@ class _ForecastWorld:
         if h <= 1e-9:
             one = np.ones(self._w.C); return one, one
         if h not in self._cache:
-            nL = int(self._w.site.max()) + 1
+            nL = int(self._w.locality.max()) + 1
             cr = np.ones(nL); ir = np.ones(nL)
             for loc in range(nL):
                 c, a = self._m.ratios(self._t0, loc, [h])
                 cr[loc] = c[0]; ir[loc] = a[0] / max(c[0], 1e-9)
-            self._cache[h] = (cr[self._w.site], ir[self._w.site])
+            self._cache[h] = (cr[self._w.locality], ir[self._w.locality])
         return self._cache[h]
 
 
@@ -352,9 +465,8 @@ def two_tier_fit(horizon_h=(0.0, 1.0, 2.0), **kw):
             self._real, self.model = w, FittedModel()
 
         def plan_inplace(self, obs, n):
-            lc = getattr(self, "lifecycle", None)
-            if lc is not None:
-                self.model.observe(lc)
+            if obs.usage is not None:
+                self.model.observe(obs.usage)
             self.w = _ForecastWorld(self._real, self.model, obs.t, 60.0)
             try:
                 return super().plan_inplace(obs, n)
@@ -380,7 +492,7 @@ class RiskBiasPlanner(Planner):
         w = self.w
         bvar = (100.0 * w.w_t / w.t_cap[None, :]) ** 2 * obs.v_hat[:, None]
         sd = np.sqrt(np.maximum((bvar * n).sum(0), 0.0))
-        return Advisory(bias=self.z * sd)
+        return Decision(placement=PlacementAdvice(load_bias=self.z * sd))
 
 
 class HeadroomBiasPlanner(Planner):
@@ -390,8 +502,8 @@ class HeadroomBiasPlanner(Planner):
         self.theta_crit = theta_crit
         self.name = f"headroom({theta_crit:g})"
 
-    def initial(self):
-        return Advisory(bias=-qos_theta(self.w, self.theta_crit))
+    def initial_advice(self):
+        return PlacementAdvice(load_bias=-qos_theta(self.w, self.theta_crit))
 
     def plan(self, obs, n):
         return None
@@ -415,11 +527,11 @@ class JWQPlanner(Planner):
         w = self.w; V, M = w.V, w.M
         a = _unit(w, obs.m_hat)                                 # (C, M) per-session UpfOI
         base = (a * n).sum(0)
-        elig_v = np.array([w.elig[np.where(w.vis == v)[0][0]] for v in range(V)]) & obs.on[None, :]
+        elig_v = np.array([w.elig[np.where(w.bundle == v)[0][0]] for v in range(V)]) & obs.on[None, :]
         # per visible class: per-session unit load of a NEW session (heaviness mix unknown -> class mean)
         av = np.zeros((V, M))
         for v in range(V):
-            cs = np.where(w.vis == v)[0]
+            cs = np.where(w.bundle == v)[0]
             mix = w.spec.heaviness.p
             av[v] = (mix[:, None] * a[cs]).sum(0)
         arr = np.maximum(obs.arr_hat, 0.0) * self.H
@@ -436,7 +548,7 @@ class JWQPlanner(Planner):
                 solvelog.note("jwq_fallbacks")                        # capacity-proportional shares
         except Exception:
             Pv = cap; solvelog.note("jwq_fallbacks")
-        return Advisory(shares=Pv)
+        return Decision(placement=PlacementAdvice(upf_weights=Pv))
 
 
 # ---- Table II policies as Placements -------------------------------------------------------------------------
@@ -501,8 +613,8 @@ def TwoTier(Vpen=1.0, **kw):
     return Placement(SMFConfig(v_load=Vpen), p, p.name)
 
 
-def JWQ(horizon_epochs=1, epoch=60.0, tie=1e-3, legacy=False):
-    """Epigraph-LP shares. legacy=True executes them by weighted random selection (v4)."""
+def JWQ(horizon_epochs=1, epoch=60.0, tie=1e-3, weighted_random=False):
+    """Epigraph-LP shares, executed by the standard SMF rule, or by weighted random selection (weighted_random)."""
     p = JWQPlanner(horizon_epochs, epoch, tie)
-    return Placement(SMFConfig(selection="weighted_random" if legacy else "least_loaded"), p,
-                     p.name + ("[wr]" if legacy else ""))
+    return Placement(SMFConfig(selection="weighted_random" if weighted_random else "least_loaded"), p,
+                     p.name + ("[wr]" if weighted_random else ""))

@@ -1,20 +1,31 @@
 """Instance-count controllers (one per site): REACT, HPA, the MPCs (MPC-E = MPCCount, MPC-D = MPCDist), margins,
 and the standards-only variants SLOW / RATCHET (SlowIn).
 
-Interface: initial(world) -> bool mask of initially serving UPFs; decide(t, lm, carrying, world) -> {site: desired
-serving count}; the simulator sets `controller.lifecycle` (UPF states, measured loads, ...) before each decide."""
+Interface (CountController): initial(w) -> (M,) bool mask of the UPFs serving at the start; decide(obs, w) ->
+upfsim.decisions.Decision (its counts part: serving UPFs wanted per site), with obs a upfsim.obs.CountObs
+(measurements only) and w the Scenario (topology and traffic spec: what an operator knows). A controller may also
+return placement advice in the same Decision (MPC-J)."""
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import numpy as np
 
 from .constants import BOOT, SERVE
-from .forecast import CalendarModel
+from .decisions import CountDecision, Decision
+from .forecast import CalendarModel, site_localities, site_ratios
 from .mpc_core import ScalingConfig, plan_mpc
 from .world import _site_max
 
 START = 4                        # UPFs serving per site at the start
+
+
+class CountController:
+    """Base of the count controllers: serving(obs, w) -> {site: count}; decide wraps it as a Decision."""
+
+    def decide(self, obs, w):
+        return Decision(counts=CountDecision(self.serving(obs, w)))
 
 
 def n_sites(w):
@@ -22,11 +33,11 @@ def n_sites(w):
 
 
 def site_slots(w, s):
-    """UPF slots at site s (the pool size; usable slots may be fewer, see World4.site_slots)."""
+    """UPF slots at site s (the pool size; usable slots may be fewer, see Scenario.site_slots)."""
     return int((w.upf_site == s).sum())
 
 
-class Fixed:
+class Fixed(CountController):
     name = "fixed"
 
     def __init__(self, per_site=START):
@@ -38,7 +49,7 @@ class Fixed:
             on[np.where(w.upf_site == s)[0][: self.k]] = True
         return on
 
-    def decide(self, t, lm, serving, w):
+    def serving(self, obs, w):
         return {}
 
 
@@ -51,8 +62,8 @@ class Reactive(Fixed):
         tot = float(lm[js].sum()) * scale
         return max(1, min(site_slots(w, site), math.ceil(tot / self.target)))
 
-    def decide(self, t, lm, serving, w):
-        return {s: self._need(lm, serving, w, s) for s in range(n_sites(w))}
+    def serving(self, obs, w):
+        return {s: self._need(obs.load, obs.carrying, w, s) for s in range(n_sites(w))}
 
 
 class HPA(Reactive):
@@ -60,7 +71,8 @@ class HPA(Reactive):
         super().__init__(target, start); self.tol, self.window = tol, window; self.name = f"hpa({target:g})"
         self.hist = {}
 
-    def decide(self, t, lm, serving, w):
+    def serving(self, obs, w):
+        lm, serving = obs.load, obs.carrying
         out = {}
         for s in range(n_sites(w)):
             js = np.where((w.upf_site == s) & serving)[0]
@@ -76,11 +88,12 @@ class Predictive(Reactive):
     def __init__(self, target=70.0, lead=180.0):
         super().__init__(target); self.lead = lead; self.name = f"predictive({target:g})"
 
-    def decide(self, t, lm, serving, w):
+    def serving(self, obs, w):
+        t, lm, serving = obs.t, obs.load, obs.carrying
         out = {}
         f0 = w.modulation(t); f1 = w.modulation(t + self.lead)
         for s in range(n_sites(w)):
-            cs = w.site == s
+            cs = np.isin(w.locality, site_localities(w)[s])
             # per-site load growth from the known calendar shape and scheduled events (load ~ presence x intensity)
             g = float(((f1[0] * f1[1])[cs]).mean() / max(((f0[0] * f0[1])[cs]).mean(), 1e-9))
             out[s] = max(self._need(lm, serving, w, s, scale=max(g, 1.0)), self._need(lm, serving, w, s))
@@ -101,7 +114,7 @@ def tail_steps(H, tail_h=6.0, block_min=15.0, epoch=60.0, samples=3):
     return steps
 
 
-class MPCCount:
+class MPCCount(CountController):
     """Receding-horizon instance count per site (the paper's Eq. 3 planner, `plan_mpc`), on session-level
     observations. Site demand K = sum of measured UpfOI over serving UPFs (so balanced UpfOI = K / m); the
     horizon trajectory scales K by the known calendar profile (count x activity factor), the same information
@@ -120,12 +133,13 @@ class MPCCount:
     def initial(self, w):
         return np.array([i % self.slots < self.start for i in range(w.M)])
 
-    def decide(self, t, lm, serving, w):
-        lc = self.lifecycle; st, t_ready = lc["st"], lc["t_ready"]
+    def serving(self, obs, w):
+        t, lm, serving = obs.t, obs.load, obs.carrying
+        st, t_ready = obs.state, obs.t_ready
         H = max(self.H, self.L + 2)
         if self.model is None:
             self.model = CalendarModel(w, self.epoch)
-        self.model.observe(lc)
+        self.model.observe(obs.usage)
         out = {}
         for s in range(int(w.upf_site.max()) + 1):
             smax = _site_max(w, s, self.slots)
@@ -133,12 +147,12 @@ class MPCCount:
                                 target=self.target, latency=self.L)
             js = np.where((w.upf_site == s) & serving)[0]               # carrying sessions (incl. draining)
             m_avail = int(((w.upf_site == s) & (st == SERVE)).sum())
-            Ks0 = float(lc["ls"][js].sum()); Kt0 = max(float(lm[js].sum()) - Ks0, 0.0)
+            Ks0 = float(obs.load_session[js].sum()); Kt0 = max(float(lm[js].sum()) - Ks0, 0.0)
             K0 = Ks0 + Kt0
             steps = tail_steps(H, self.tail_h, block_min=self.block_min, epoch=self.epoch) if self.tail_h else \
                 [(1.0, [float(h)]) for h in range(1, H + 1)]
             xs_all = [x for _, xs in steps for x in xs]
-            cr, car = self.model.ratios(t, s, xs_all)
+            cr, car = site_ratios(self.model, w, t, s, xs_all, obs.usage)
             Kx = Ks0 * cr + Kt0 * car; K = [K0]; i = 0
             for _, xs in steps:
                 K.append(float(Kx[i: i + len(xs)].max())); i += len(xs)
@@ -172,7 +186,7 @@ class Margin:
         return max(0.0, float(np.quantile(h, self.q))) if len(h) >= 5 else 0.0
 
 
-class WithMargin:
+class WithMargin(CountController):
     """Wrap a balanced-load controller (Reactive / HPA from upfsel_count): its predicted worst UPF is the
     balanced load K / m; its target is lowered by the empirical margin of that prediction."""
 
@@ -184,20 +198,19 @@ class WithMargin:
     def initial(self, w):
         return self.c.initial(w)
 
-    def decide(self, t, lm, serving, w):
-        lc = self.lifecycle
+    def serving(self, obs, w):
+        lm, serving = obs.load, obs.carrying
         sites = range(int(w.upf_site.max()) + 1)
         for s in sites:
             js = np.where((w.upf_site == s) & serving)[0]
             if len(js):
-                self.m.update(s, float(lc["lmax"][js].max()))
+                self.m.update(s, float(obs.load_max[js].max()))
         # lowering the target by the margin == inflating the site's measured load by target / (target - margin)
         lm2 = lm.copy()
         for s in sites:
             mg = min(self.m.value(s), 0.5 * self.base_target)
             lm2[w.upf_site == s] *= self.base_target / (self.base_target - mg)
-        self.c.lifecycle = lc
-        out = self.c.decide(t, lm2, serving, w)
+        out = self.c.serving(dataclasses.replace(obs, load=lm2), w)
         for s in sites:
             js = np.where((w.upf_site == s) & serving)[0]
             d = max(out[s], 1)
@@ -205,7 +218,7 @@ class WithMargin:
         return out
 
 
-class MPCDist:
+class MPCDist(CountController):
     """Receding-horizon instance count per site on the CURRENT per-UPF load distribution.
 
     Prediction for count a at horizon h (epochs), per UPF j:
@@ -322,15 +335,16 @@ class MPCDist:
                 mig_of[int(a)] = float(mv[first[-1]])
         return wst_all, mig_of
 
-    def decide(self, t, lm, serving, w):
-        lc = self.lifecycle; st, t_ready = lc["st"], lc["t_ready"]
-        ls, lmax, nU, life = lc["ls"], lc["lmax"], lc["n_upf"], lc["life"]
+    def serving(self, obs, w):
+        t, lm, serving = obs.t, obs.load, obs.carrying
+        st, t_ready = obs.state, obs.t_ready
+        ls, lmax, nU, life = obs.load_session, obs.load_max, obs.sessions, obs.life
         dw = w.spec.dwell
         occ_w = dw.q * dw.H / (dw.q @ dw.H)                 # stationary branch mix of live sessions
         H = max(self.H, self.L + 2)
         if self.model is None:
             self.model = CalendarModel(w, self.epoch)
-        self.model.observe(lc)
+        self.model.observe(obs.usage)
         out = {}
         for s in range(int(w.upf_site.max()) + 1):
             js = np.where((w.upf_site == s) & serving)[0]          # carrying sessions
@@ -352,7 +366,7 @@ class MPCDist:
             sched = [(1.0, [0.0])] + steps                          # step 0 = now
             n_st = len(sched)
             xs_all = [x for _, xs in sched for x in xs]
-            CR, CAR = self.model.ratios(t, s, xs_all); ratio = dict(zip(xs_all, zip(CR, CAR)))
+            CR, CAR = site_ratios(self.model, w, t, s, xs_all, obs.usage); ratio = dict(zip(xs_all, zip(CR, CAR)))
             node = np.zeros((n_st, len(grid))); allowed = np.ones((n_st, len(grid)), bool)
             worst1 = {}; nbar = float(sess.sum()) / max(m_now, 1)
             S_of = {x: float(occ_w @ np.exp(-x * self.epoch / dw.H)) for x in xs_all}
@@ -428,7 +442,7 @@ class MPCDist:
         return out
 
 
-class SlowIn:
+class SlowIn(CountController):
     """Reactive scale-out at once; scale-in only to the largest reactive need of the last `window` epochs.
     window=None: never scale in (ratchet). Standards-only baselines: without migration a scale-in packs sticky
     sessions onto fewer UPFs before the next activity rise, so a careful operator scales in slowly or not at all."""
@@ -441,9 +455,9 @@ class SlowIn:
     def initial(self, w):
         return self.r.initial(w)
 
-    def decide(self, t, lm, serving, w):
-        need = self.r.decide(t, lm, serving, w)
-        st = self.lifecycle["st"]; out = {}
+    def serving(self, obs, w):
+        need = self.r.serving(obs, w)
+        st = obs.state; out = {}
         for s, d in need.items():
             if self.window is None:
                 cur = int(((w.upf_site == s) & ((st == SERVE) | (st == BOOT))).sum())

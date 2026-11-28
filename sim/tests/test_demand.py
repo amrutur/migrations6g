@@ -1,4 +1,4 @@
-"""Verification tests for the demand plant (docs/demand_model.md, section 10)."""
+"""Verification tests for the demand plant (docs/workload_model.md)."""
 import numpy as np
 import pytest
 

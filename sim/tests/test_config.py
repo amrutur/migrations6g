@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from upfsim import config as C
-from upfsim import legacy, runner
+from upfsim import runner
 from upfsim.registry import PLACE, make_controller, make_policy
 
 
@@ -23,17 +23,22 @@ def test_defaults_resolve_and_count_jobs(tmp_path):
 
 def test_unknown_keys_are_rejected(tmp_path):
     with pytest.raises(KeyError):
-        C.load(_write(tmp_path, "b.yaml", {"world": {"slot_per_site": 8}}))
+        C.load(_write(tmp_path, "b.yaml", {"lifecycle": {"mu_per_s": 8}}))
     with pytest.raises(KeyError):
-        C.load(_write(tmp_path, "c.yaml", {"sweep": {"world.nonsense": [1]}}))
+        C.load(_write(tmp_path, "c.yaml", {"sweep": {"topology.nonsense": [1]}}))
+    with pytest.raises(KeyError):
+        C.load(_write(tmp_path, "d.yaml", {"world": {"slot_per_site": 8}}))
+    with pytest.raises(KeyError):                             # checked when the scenario is built
+        runner.make_world(C.load(_write(tmp_path, "e.yaml", {"topology": {"sitez": []}})))
 
 
 def test_base_inheritance_and_overrides(tmp_path):
-    _write(tmp_path, "base.yaml", {"seeds": [1, 2], "world": {"site_slots": [8, 16, 16, 16]}})
-    p = _write(tmp_path, "child.yaml", {"base": "base.yaml", "name": "child", "world": {"util": 0.5}})
+    _write(tmp_path, "base.yaml", {"seeds": [1, 2], "topology": {"sites": {0: {"slots": 8}}}})
+    p = _write(tmp_path, "child.yaml", {"base": "base.yaml", "name": "child", "topology": {"capacity": {"util": 0.5}}})
     cfg = C.load(p, overrides={"information.obs_err": 0.05})
-    assert cfg["seeds"] == [1, 2] and cfg["world"]["site_slots"] == [8, 16, 16, 16] and cfg["world"]["util"] == 0.5
-    assert cfg["information"]["obs_err"] == 0.05 and "world.util" in cfg["_explicit"]
+    assert cfg["seeds"] == [1, 2] and [s["slots"] for s in cfg["topology"]["sites"]] == [8, 16, 16, 16]
+    assert cfg["topology"]["capacity"]["util"] == 0.5 and cfg["topology"]["sites"][0]["name"] == "s0"
+    assert cfg["information"]["obs_err"] == 0.05 and "topology.capacity.util" in cfg["_explicit"]
 
 
 def test_standards_preset_unless_explicit(tmp_path):
@@ -60,17 +65,9 @@ def test_every_registered_key_builds():
         make_policy("nope")
 
 
-def test_legacy_flags_translate_to_oracle_config():
-    cfg, out, workers = legacy.to_config("--model cal --ctrl reactive --policy jsq-rate300 --site-slots 8 16 16 16 "
-                                         "--evac-scope any --seeds 1 2 --out x/y.json")
-    c = C.load(data=cfg)
-    assert c["information"]["mode"] == "oracle" and c["controllers"]["model"] == "cal"
-    assert c["world"]["site_slots"] == [8, 16, 16, 16] and c["lifecycle"]["evac_scope"] == "any" and out == "x/y.json"
-
-
 def test_runner_writes_rows_with_provenance(tmp_path):
     p = _write(tmp_path, "r.yaml", {"name": "r", "seeds": [1], "time": {"warmup_h": 0.5, "measure_h": 1.0},
-                                    "rush": {"window_h": [0.8, 1.0]},
+                                    "traffic": {"events": {0: {"window_h": [0.8, 1.0]}}},
                                     "sweep": {"policy": ["jsq", "twotier"], "target": [48]}})
     out = str(tmp_path / "r.json")
     res = runner.run_batch([runner.prepare(p, out=out)], workers=2, log=lambda m: None)
@@ -82,13 +79,13 @@ def test_runner_writes_rows_with_provenance(tmp_path):
 
 
 def test_world_from_defaults_equals_code_defaults(tmp_path):
-    """Moving the parameters into defaults.yaml changed no value: the world the runner builds equals build4's."""
+    """Moving the parameters into defaults.yaml changed no value: the world the runner builds equals build_scenario's."""
     import numpy as np
-    from upfsim.world import build4
+    from upfsim.world import build_scenario
     cfg = C.expand(C.load(_write(tmp_path, "w.yaml", {"seeds": [1], "sweep": {"target": [48]}})))[0]
     a = runner.make_world(cfg)
-    b = build4(duration_h=78.0, warmup_h=30.0, dt=10.0, upf_per_site=16, surge_h=(38.0, 40.0))
-    for k in ("s_cap", "t_cap", "elig", "vis", "site", "critical", "hfac", "m0", "s0", "tcorr", "upf_site", "site_slots"):
+    b = build_scenario(duration_h=78.0, warmup_h=30.0, dt=10.0, upf_per_site=16, surge_h=(38.0, 40.0))
+    for k in ("s_cap", "t_cap", "elig", "bundle", "locality", "critical", "hfac", "m0", "s0", "tcorr", "upf_site", "site_slots"):
         assert np.array_equal(getattr(a, k), getattr(b, k)), k
     assert (a.w_s, a.w_t) == (b.w_s, b.w_t) == (0.4, 0.6)
     assert a.spec.noise == b.spec.noise and np.array_equal(a.spec.heaviness.h, b.spec.heaviness.h)
@@ -107,15 +104,6 @@ def test_controller_and_planner_defaults_match_constructors(tmp_path):
     assert (t.Vpen, t.z, t.lam_churn, t.delta, t.eps, t.mig) == (1.0, 2.33, 0.2, 0.5, 0.05, 0.01)
 
 
-def test_parameter_table_lists_base_values_and_variations(tmp_path):
-    from upfsim.analysis.params_table import table
-    base = _write(tmp_path, "base.yaml", {"seeds": [1, 2]})
-    var = _write(tmp_path, "capped.yaml", {"label": "capped edge site", "world": {"site_slots": [8, 16, 16, 16]}})
-    out = table(base, [var], fmt="md")
-    assert "| $w_s$, $w_t$ | UpfOI weights | $0.4$, $0.6$ |" in out
-    assert "capped edge site: [8, 16, 16, 16]" in out
-
-
 # ---- ------------------------------------------------------------------------------------
 def test_epochs_other_than_60_s_are_refused(tmp_path):
     with pytest.raises(ValueError):
@@ -131,10 +119,10 @@ def test_epoch_sweep_cannot_bypass_the_check():
 
 
 def test_publication_regime_through_the_resolved_config(tmp_path):
-    """The YAML defaults are the paper's regime (report mode, 5 min usage-report delay), unlike bare simulate4()
+    """The YAML defaults are the paper's regime (report mode, 5 min usage-report delay), unlike bare simulate()
     (oracle mode, no delay); a run through the resolved config records solver statistics and the fill switches."""
     p = _write(tmp_path, "p.yaml", {"name": "p", "seeds": [1], "time": {"warmup_h": 0.5, "measure_h": 1.0},
-                                    "rush": {"window_h": [0.8, 1.0]}, "lifecycle": {"fill_pick": "heavy"},
+                                    "traffic": {"events": {0: {"window_h": [0.8, 1.0]}}}, "lifecycle": {"fill_pick": "heavy"},
                                     "sweep": {"policy": ["twotier@1e-2"], "controller": ["mpc-even"], "target": [48]}})
     cfg, jobs, _ = runner.prepare(p, out=str(tmp_path / "p.json"))
     assert cfg["information"]["mode"] == "report" and cfg["information"]["usage_report_delay_s"] == 300
