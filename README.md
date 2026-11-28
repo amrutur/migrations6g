@@ -73,8 +73,8 @@ its source.
 the `v6_2` results (the capped edge site, Sec. VII-D) by this release. This
 release contains the restructured simulator (`upfsim` 6.0), which draws its random numbers from named streams,
 so a rerun does not give the same trajectories as the saved `v6` and `v6_1` rows. Level 1 above is unaffected: the analysis
-reproduces the paper's numbers from the saved results. For levels 2 and 3, check out tag `v1.0.0` to rerun the
-code that produced them. The paper's configurations here are converted to the current keys and run on 6.0; the
+reproduces the paper's numbers from the saved results. For levels 2 and 3, rerun each
+result set with the code that produced it: tag `v1.0.0` for `v6` and `v6_1`, tag `v2.0.0` (this release) for `v6_2`. The paper's configurations here are converted to the current keys and run on 6.0; the
 full sweep has not been rerun on it.
 
 **Determinism.** A run is fully determined by its configuration and seed on a given machine, but runs are not
