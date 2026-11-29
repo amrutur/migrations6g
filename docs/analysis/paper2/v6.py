@@ -340,7 +340,7 @@ J = lambda c: ("jsq", c)
 
 
 def count_section():
-    print("\n## 1. Count control (JSQ, default lifecycle)")
+    print("\n## 1. Count control (JSQ, full-migration lifecycle)")
     base = load("count_v6s10") + load("count_db_v6s10", ctrl_tag="db:") + load("count_cal_v6s10", ctrl_tag="cal:") \
         + load("req_cooldown_v6s10") + load("count_oracle_v6s10", tag="oracle:")
     rivals = [J(c) for c in COUNT[1:]] + [J("db:hpa"), J("reactive-slow@15"), J("reactive-slow@60"),
@@ -407,7 +407,7 @@ def lifecycle_section():
         table_equal_h(f"2b. Count controllers under {lab} (equal instance-hours vs REACT)", rows, J("reactive"), ents)
     both = load("lifecycle_v6s10", tag="def:", axes=("lifecycle.fill_rule",)) + load("standards_fill_v6s10", tag="sf:") \
         + load("lifecycle_release_v6s10", tag="rel:")
-    table_equal_h("2c. Fill by re-establishment vs default lifecycle (equal instance-hours, ref default REACT)", both,
+    table_equal_h("2c. Fill by re-establishment vs full-migration lifecycle (equal instance-hours, ref default REACT)", both,
                   ("def:jsq|fill_rule=load", "reactive"), [("sf:jsq", "reactive"), ("rel:jsq", "reactive"),
                                                            ("sf:jsq", "mpc-dist"), ("def:jsq|fill_rule=load", "mpc-dist")])
 
@@ -416,8 +416,8 @@ def spread_section():
     """Seed spread of p99 with and without fill-assist (REACT, JSQ): per-target s.d., seed/target/residual variance
     of the standards-only p99 matrix, and what the seed effect tracks at target 48."""
     from scipy import stats
-    print("\n### 2d. Seed spread of p99: standards-only against the default lifecycle (REACT)\n")
-    sets = (("default lifecycle", load("count_v6s10")), ("standards-only", load("standards_v6s10")))
+    print("\n### 2d. Seed spread of p99: standards-only against the full-migration lifecycle (REACT)\n")
+    sets = (("full-migration lifecycle", load("count_v6s10")), ("standards-only", load("standards_v6s10")))
     print("| lifecycle | " + " | ".join(f"s.d. T{t:g}" for t in (40, 44, 46, 48, 50, 52, 56)) + " | p99 range T48 | "
           "within-site gap T48 (max - mean) |")
     print("|---|" + "---|" * 9)
@@ -821,7 +821,7 @@ def v62_section():
         return
     lab = dict(V62_CELLS, **{V62_REF: "JSQ-R (reference, target 48)"})
     print("\n## 12. v6.2: slot-aware placement at the capped edge site (direct runs at JSQ-R's instance-hours)\n")
-    print("Site 0 at 8 slots, MPC-D, default lifecycle unless stated. Each cell is rerun at the target whose "
+    print("Site 0 at 8 slots, MPC-D, full-migration lifecycle unless stated. Each cell is rerun at the target whose "
           "instance-hours match the JSQ-R reference's at target 48 in that seed (`v6_2/extra/confirm.py`); the "
           "differences are seed-paired, ± is the 95 % t half-width. JSQ-SLOT ranks the sites by load per usable "
           "UPF slot, then takes the least loaded UPF of the site (rate-smoothed view). The capped-site numbers in "
@@ -856,8 +856,8 @@ def v62_section():
 
 def saturation_section():
     """The load score against a physical limit: share of time with some UPF's throughput above its capacity."""
-    cells = (("count_v6s10", ("jsq", "reactive"), "default lifecycle, REACT"),
-             ("count_v6s10", ("jsq", "mpc-dist"), "default lifecycle, MPC-D"),
+    cells = (("count_v6s10", ("jsq", "reactive"), "full-migration lifecycle, REACT"),
+             ("count_v6s10", ("jsq", "mpc-dist"), "full-migration lifecycle, MPC-D"),
              ("lifecycle_nofill_v6s10", ("jsq", "reactive"), "no fill, REACT"),
              ("lifecycle_nofill_v6s10", ("jsq", "mpc-dist"), "no fill, MPC-D"),
              ("lifecycle_release_v6s10", ("jsq", "reactive"), "fill-assist, evacuation by re-establishment after a 1 h drain, REACT"),

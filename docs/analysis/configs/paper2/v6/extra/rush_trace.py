@@ -21,10 +21,10 @@ from upfsim import runner  # noqa: E402
 V6 = ROOT / "docs" / "analysis" / "configs" / "paper2" / "v6"
 OUT = ROOT / "docs" / "figures" / "data" / "v6_rush_trace.json"
 VARIANTS = {   # label: (config, controller)
-    "REACT, default lifecycle": ("tier1/count_v6s10.yaml", "reactive"),
+    "REACT, full-migration lifecycle": ("tier1/count_v6s10.yaml", "reactive"),
     "REACT, no fill-assist": ("tier1/lifecycle_nofill_v6s10.yaml", "reactive"),
     "REACT, standards-only": ("tier1/standards_v6s10.yaml", "reactive"),
-    "MPC-E, default lifecycle": ("tier1/count_v6s10.yaml", "mpc-even"),
+    "MPC-E, full-migration lifecycle": ("tier1/count_v6s10.yaml", "mpc-even"),
 }
 
 

@@ -15,7 +15,7 @@ Three matchings, as in the paper (Sec. VI):
 Every '±' is a 95 % t half-width over seeds (paired where a difference is shown).
 
 
-## 1. Count control (JSQ, default lifecycle)
+## 1. Count control (JSQ, full-migration lifecycle)
 
 ### 1a. Step rush, report-mode information (the paper's default)
 
@@ -288,7 +288,7 @@ Reference jsq / REACT at target 48: 1090 ± 37 h, p99 48.9 ± 0.1, peak 75.0 ± 
 |---|---|---|---|---|---|---|---|---|---|
 | jsq / MPC-D | +4.11 ± 0.52* (n=10, worse) | +4.0 ± 2.7* (n=10, worse) | +0.000 ± 0.001 (n=10, unresolved) | -0.17 ± 0.06* (n=10, lower) | +0.00 ± 0.00 (n=10, unresolved) | -0.17 ± 0.04* (n=10, lower) | -6 ± 3* (n=10, lower) | 1 | 1179, 48.2 |
 
-### 2c. Fill by re-establishment vs default lifecycle (equal instance-hours, ref default REACT)
+### 2c. Fill by re-establishment vs full-migration lifecycle (equal instance-hours, ref default REACT)
 
 Reference def:jsq fill_rule=load / REACT at target 48: 1039 ± 34 h, p99 49.5 ± 0.2, peak 74.9 ± 2.0, exposure 0.000 ± 0.000 %, moves/sess-day 3.64 ± 0.32, breaks/sess-day 0.00 ± 0.00, scale-outs 93 ± 9, refused 0 ± 0; interpolation MAE 1.03 p99 points
 
@@ -299,11 +299,11 @@ Reference def:jsq fill_rule=load / REACT at target 48: 1039 ± 34 h, p99 49.5 ±
 | sf:jsq / MPC-D | +5.90 ± 0.25* (n=7, worse) | +7.0 ± 1.7* (n=7, worse) | +0.000 ± 0.000 (n=7, unresolved) | -3.59 ± 0.44* (n=7, lower) | +0.00 ± 0.00 (n=7, unresolved) | +1.28 ± 0.08* (n=7, higher) | -57 ± 10* (n=7, lower) | 0 | 1181, 48.2 |
 | def:jsq fill_rule=load / MPC-D | +1.17 ± 0.25* (n=10, equivalent) | +0.6 ± 1.6 (n=10, unresolved) | +0.000 ± 0.000 (n=10, unresolved) | +2.15 ± 0.88* (n=10, higher) | +0.04 ± 0.01* (n=10, worse) | +0.00 ± 0.00 (n=10, unresolved) | +70 ± 26* (n=10, higher) | 32 | 1052, 50.1 |
 
-### 2d. Seed spread of p99: standards-only against the default lifecycle (REACT)
+### 2d. Seed spread of p99: standards-only against the full-migration lifecycle (REACT)
 
 | lifecycle | s.d. T40 | s.d. T44 | s.d. T46 | s.d. T48 | s.d. T50 | s.d. T52 | s.d. T56 | p99 range T48 | within-site gap T48 (max - mean) |
 |---|---|---|---|---|---|---|---|---|---|
-| default lifecycle | 1.0 | 0.1 | 0.2 | 0.3 | 2.0 | 1.8 | 3.5 | 49–50 | 0.39–0.52 |
+| full-migration lifecycle | 1.0 | 0.1 | 0.2 | 0.3 | 2.0 | 1.8 | 3.5 | 49–50 | 0.39–0.52 |
 | standards-only | 6.8 | 8.4 | 9.4 | 10.2 | 10.4 | 9.6 | 8.7 | 79–113 | 5.27–10.37 |
 
 Standards-only p99 (seeds x targets): variance of the seed effect 62.2, target effect 83.5, residual 13.1. Spearman with p99 at T48: within-site gap 0.93, scale-outs 0.60, instance-hours 0.53.
@@ -1491,7 +1491,7 @@ Blind share: routine moves of unreported sessions / all routine moves (v6.1 rows
 
 ## 12. v6.2: slot-aware placement at the capped edge site (direct runs at JSQ-R's instance-hours)
 
-Site 0 at 8 slots, MPC-D, default lifecycle unless stated. Each cell is rerun at the target whose instance-hours match the JSQ-R reference's at target 48 in that seed (`v6_2/extra/confirm.py`); the differences are seed-paired, ± is the 95 % t half-width. JSQ-SLOT ranks the sites by load per usable UPF slot, then takes the least loaded UPF of the site (rate-smoothed view). The capped-site numbers in the paper's Sec. VII-D come from this section; section 4 holds the earlier sweeps of the same site.
+Site 0 at 8 slots, MPC-D, full-migration lifecycle unless stated. Each cell is rerun at the target whose instance-hours match the JSQ-R reference's at target 48 in that seed (`v6_2/extra/confirm.py`); the differences are seed-paired, ± is the 95 % t half-width. JSQ-SLOT ranks the sites by load per usable UPF slot, then takes the least loaded UPF of the site (rate-smoothed view). The capped-site numbers in the paper's Sec. VII-D come from this section; section 4 holds the earlier sweeps of the same site.
 
 ### 12a. Each cell
 
@@ -1531,8 +1531,8 @@ Share of the measured time in which at least one UPF's throughput exceeds its th
 
 | cell | n | p99 | throughput above capacity, % of time | UpfOI > 100, % of UPF-steps |
 |---|---|---|---|---|
-| default lifecycle, REACT | 10 | 49.5 | 0.08 ± 0.02 | 0.000 ± 0.000 |
-| default lifecycle, MPC-D | 10 | 50.1 | 0.07 ± 0.02 | 0.000 ± 0.000 |
+| full-migration lifecycle, REACT | 10 | 49.5 | 0.08 ± 0.02 | 0.000 ± 0.000 |
+| full-migration lifecycle, MPC-D | 10 | 50.1 | 0.07 ± 0.02 | 0.000 ± 0.000 |
 | no fill, REACT | 10 | 101.3 | 7.60 ± 3.80 | 0.171 ± 0.109 |
 | no fill, MPC-D | 10 | 98.3 | 13.78 ± 2.71 | 0.241 ± 0.318 |
 | fill-assist, evacuation by re-establishment after a 1 h drain, REACT | 10 | 48.9 | 0.08 ± 0.02 | 0.000 ± 0.000 |

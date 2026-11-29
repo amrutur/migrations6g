@@ -1,4 +1,4 @@
-"""Paper 2 figure: (a) instance-hours-overload frontier with seed points; (b, c) worst-UPF load and serving UPFs
+"""Paper 2 figure: (a) instance-hours-load frontier with seed points; (b, c) worst-UPF load and serving UPFs
 through the measured window, seed 1. Data: cluster/outputs/paper2/v6 and docs/figures/data/v6_rush_trace.json
 (docs/analysis/configs/paper2/v6/extra/rush_trace.py).
 
@@ -28,7 +28,7 @@ FRONT = [  # label, file, controller, color, marker, dash
     ("REACT, standards-only", "standards_v6s10", "reactive", C[4], "v", "--"),
 ]
 TR = [  # trace label, legend label, color, dash
-    ("REACT, default lifecycle", "default lifecycle", C[0], "-"),
+    ("REACT, full-migration lifecycle", "full-migration", C[0], "-"),
     ("REACT, no fill-assist", "no fill-assist", C[1], "-"),
     ("REACT, standards-only", "standards-only", C[4], "--"),
 ]
@@ -62,7 +62,7 @@ def main():
         p = [np.mean([r["p99"] for r in rr if r["target"] == t]) for t in ts]
         a.plot(h, p, ds, color=col, lw=1.4, marker=mk, ms=3.2, mec="white", mew=0.4, label=lab)
     a.set_xlabel("instance-hours (48 h)", color=INK); a.set_ylabel("p99 worst-UPF UpfOI", color=INK)
-    a.set_title("(a) overload against instance-hours", fontsize=7.5, color=INK, loc="left")
+    a.set_title("(a) p99 load against instance-hours", fontsize=7.5, color=INK, loc="left")
     a.legend(fontsize=6, frameon=False, loc="center right", bbox_to_anchor=(1.03, 0.42), handlelength=1.8,
              labelspacing=0.25)
     style(a)
